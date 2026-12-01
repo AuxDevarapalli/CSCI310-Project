@@ -1,6 +1,8 @@
 package com.team04.splitsmart.data;
 
+import com.team04.splitsmart.model.Expense;
 import com.team04.splitsmart.model.Group;
+import com.team04.splitsmart.model.Receipt;
 import com.team04.splitsmart.model.Reminder;
 import com.team04.splitsmart.model.Transaction;
 import com.team04.splitsmart.model.User;
@@ -125,9 +127,61 @@ public final class FakeRepositories {
 
     public static class FakeTransactions extends TransactionRepository {
         private final Map<String, List<Transaction>> byGroup = new HashMap<>();
+        public int adds;
+        public int updates;
+        private int nextId = 1;
 
         public FakeTransactions() {
             super(null);
+        }
+
+        public Transaction find(String groupId, String id) {
+            List<Transaction> list = byGroup.get(groupId);
+            if (list != null) {
+                for (Transaction transaction : list) {
+                    if (transaction.getId().equals(id)) {
+                        return transaction;
+                    }
+                }
+            }
+            return null;
+        }
+
+        @Override
+        public void getTransaction(String groupId, String transactionId,
+                                   DataCallback<Transaction> callback) {
+            Transaction found = find(groupId, transactionId);
+            if (found == null) {
+                callback.onFailure(new RepositoryException(
+                        "This transaction no longer exists.", true, null));
+            } else {
+                callback.onSuccess(found);
+            }
+        }
+
+        @Override
+        public void addExpense(Expense expense, long nowMillis, DataCallback<String> callback) {
+            adds++;
+            String id = "new-expense-" + nextId++;
+            byGroup.computeIfAbsent(expense.getGroupId(), key -> new ArrayList<>())
+                    .add(copyWithId(expense, id));
+            callback.onSuccess(id);
+        }
+
+        @Override
+        public void updateExpense(Expense expense, long nowMillis, DataCallback<Void> callback) {
+            updates++;
+            List<Transaction> list = byGroup.computeIfAbsent(expense.getGroupId(),
+                    key -> new ArrayList<>());
+            list.removeIf(existing -> existing.getId().equals(expense.getId()));
+            list.add(expense);
+            callback.onSuccess(null);
+        }
+
+        private static Expense copyWithId(Expense e, String id) {
+            return new Expense(id, e.getGroupId(), e.getCreatorId(), e.getDate(),
+                    e.getCreatedAt(), e.getNote(), e.getTitle(), e.getTotalCents(),
+                    e.getCategory(), e.getPayerId(), e.getSplitMethod(), e.getShares());
         }
 
         public FakeTransactions with(String groupId, List<? extends Transaction> transactions) {
@@ -144,6 +198,74 @@ public final class FakeRepositories {
         @Override
         public Subscription observeTransactions(String groupId, Runnable onChange) {
             return new FakeRegistration().subscription();
+        }
+    }
+
+    /** Stores receipt photos in a list; {@link #failNextWrite} simulates an upload error. */
+    public static class FakeReceipts extends ReceiptRepository {
+        public final List<Receipt> stored = new ArrayList<>();
+        public final List<String> deletedIds = new ArrayList<>();
+        public boolean failNextWrite;
+        private int nextId = 1;
+
+        public FakeReceipts(Receipt... initial) {
+            super(null);
+            for (Receipt receipt : initial) {
+                stored.add(receipt);
+            }
+        }
+
+        public List<Receipt> forExpense(String transactionId) {
+            List<Receipt> result = new ArrayList<>();
+            for (Receipt receipt : stored) {
+                if (transactionId.equals(receipt.getTransactionId())) {
+                    result.add(receipt);
+                }
+            }
+            result.sort((a, b) -> Long.compare(a.getCreatedAt(), b.getCreatedAt()));
+            return result;
+        }
+
+        @Override
+        public void getReceipts(String groupId, String transactionId,
+                                DataCallback<List<Receipt>> callback) {
+            callback.onSuccess(forExpense(transactionId));
+        }
+
+        @Override
+        public void getReceipt(String groupId, String receiptId, DataCallback<Receipt> callback) {
+            for (Receipt receipt : stored) {
+                if (receiptId.equals(receipt.getId())) {
+                    callback.onSuccess(receipt);
+                    return;
+                }
+            }
+            callback.onFailure(new RepositoryException("This receipt no longer exists.", true,
+                    null));
+        }
+
+        @Override
+        public void addReceipt(Receipt receipt, DataCallback<Receipt> callback) {
+            if (failNextWrite) {
+                failNextWrite = false;
+                callback.onFailure(new RepositoryException("You're offline."));
+                return;
+            }
+            Receipt saved = receipt.savedAs("receipt-" + nextId++, receipt.getTransactionId());
+            stored.add(saved);
+            callback.onSuccess(saved);
+        }
+
+        @Override
+        public void deleteReceipt(String groupId, String receiptId, DataCallback<Void> callback) {
+            if (failNextWrite) {
+                failNextWrite = false;
+                callback.onFailure(new RepositoryException("You're offline."));
+                return;
+            }
+            stored.removeIf(receipt -> receiptId.equals(receipt.getId()));
+            deletedIds.add(receiptId);
+            callback.onSuccess(null);
         }
     }
 

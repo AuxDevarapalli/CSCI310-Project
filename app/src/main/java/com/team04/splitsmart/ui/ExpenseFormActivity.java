@@ -1,18 +1,30 @@
 package com.team04.splitsmart.ui;
 
+import android.content.ActivityNotFoundException;
+import android.content.ContentResolver;
 import android.content.Context;
 import android.content.Intent;
 import android.content.res.ColorStateList;
+import android.graphics.Bitmap;
+import android.net.Uri;
 import android.os.Bundle;
+import android.os.Handler;
+import android.os.Looper;
 import android.view.LayoutInflater;
 import android.view.View;
 import android.widget.CheckBox;
+import android.widget.ImageView;
 import android.widget.LinearLayout;
 import android.widget.ScrollView;
 import android.widget.TextView;
 
+import androidx.activity.result.ActivityResultLauncher;
+import androidx.activity.result.PickVisualMediaRequest;
+import androidx.activity.result.contract.ActivityResultContracts;
 import androidx.annotation.NonNull;
 import androidx.annotation.Nullable;
+import androidx.core.content.FileProvider;
+import androidx.core.os.BundleCompat;
 import androidx.core.widget.TextViewCompat;
 
 import com.google.android.material.appbar.MaterialToolbar;
@@ -27,12 +39,17 @@ import com.team04.splitsmart.logic.validation.Money;
 import com.team04.splitsmart.logic.validation.ValidationResult;
 import com.team04.splitsmart.model.Category;
 import com.team04.splitsmart.model.Expense;
+import com.team04.splitsmart.model.Receipt;
 import com.team04.splitsmart.model.SplitMethod;
 import com.team04.splitsmart.model.User;
 import com.team04.splitsmart.viewmodel.ExpenseViewModel;
 import com.team04.splitsmart.viewmodel.ParticipantRow;
+import com.team04.splitsmart.viewmodel.ReceiptDraft;
 import com.team04.splitsmart.viewmodel.SplitStatus;
 
+import java.io.File;
+import java.io.IOException;
+import java.util.HashMap;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
@@ -40,11 +57,15 @@ import java.util.Map;
 /**
  * Create or edit an expense (FR 2.1 to FR 2.9) with a live split preview (FR 3.1 to FR 3.6,
  * design Figure 4). The creation date is filled in automatically and cannot be edited.
+ * Project 2.5: receipt photos can be taken with the camera or chosen from the gallery, and
+ * removed again, before saving.
  */
 public class ExpenseFormActivity extends BaseActivity {
     private static final String EXTRA_GROUP_ID = "groupId";
     private static final String EXTRA_EXPENSE_ID = "expenseId";
     private static final String KEY_PREFILLED = "prefilled";
+    private static final String KEY_CAMERA_URI = "cameraUri";
+    private static final String RECEIPT_PHOTO_DIR = "receipt_photos";
 
     private ExpenseViewModel viewModel;
     private TextInputLayout titleLayout;
@@ -65,6 +86,23 @@ public class ExpenseFormActivity extends BaseActivity {
     private boolean prefilled;
     /** True while views are updated from the ViewModel, so listeners do not echo back. */
     private boolean syncing;
+    // Receipts (Project 2.5)
+    private LinearLayout receiptsRow;
+    private View receiptsScroll;
+    private MaterialButton addReceiptButton;
+    private final Map<String, Bitmap> thumbnails = new HashMap<>();
+    /** Where the camera app writes the photo being taken; kept across rotation. */
+    private Uri cameraUri;
+
+    private final ActivityResultLauncher<PickVisualMediaRequest> receiptPicker =
+            registerForActivityResult(new ActivityResultContracts.PickVisualMedia(),
+                    this::prepareReceipt);
+    private final ActivityResultLauncher<Uri> receiptCamera =
+            registerForActivityResult(new ActivityResultContracts.TakePicture(), taken -> {
+                if (Boolean.TRUE.equals(taken) && cameraUri != null) {
+                    prepareReceipt(cameraUri);
+                }
+            });
 
     public static Intent newCreateIntent(Context context, String groupId) {
         return new Intent(context, ExpenseFormActivity.class).putExtra(EXTRA_GROUP_ID, groupId);
@@ -89,6 +127,9 @@ public class ExpenseFormActivity extends BaseActivity {
         setContentWithInsets(R.layout.activity_expense_form);
         viewModel = obtainViewModel(ExpenseViewModel.class);
         prefilled = savedInstanceState != null && savedInstanceState.getBoolean(KEY_PREFILLED);
+        if (savedInstanceState != null) {
+            cameraUri = BundleCompat.getParcelable(savedInstanceState, KEY_CAMERA_URI, Uri.class);
+        }
         boolean editing = expenseId != null;
 
         MaterialToolbar toolbar = findViewById(R.id.toolbar);
@@ -108,6 +149,10 @@ public class ExpenseFormActivity extends BaseActivity {
         splitStatusText = findViewById(R.id.expense_split_status);
         fillEvenlyButton = findViewById(R.id.expense_fill_evenly);
         scrollView = findViewById(R.id.expense_scroll);
+        receiptsRow = findViewById(R.id.expense_receipts);
+        receiptsScroll = findViewById(R.id.expense_receipts_scroll);
+        addReceiptButton = findViewById(R.id.expense_add_receipt);
+        addReceiptButton.setOnClickListener(v -> chooseReceiptSource());
         MaterialButton saveButton = findViewById(R.id.expense_save_button);
         TextView loadErrorText = findViewById(R.id.expense_load_error);
         TextView dateText = findViewById(R.id.expense_date);
@@ -162,6 +207,8 @@ public class ExpenseFormActivity extends BaseActivity {
         viewModel.getDate().observe(this,
                 date -> dateText.setText(getString(R.string.date_recorded_automatically, date)));
         viewModel.getFieldError().observe(this, this::showFieldError);
+        viewModel.getReceipts().observe(this, drafts -> renderReceipts());
+        viewModel.getPreparingReceipt().observe(this, preparing -> renderReceipts());
         viewModel.getSaved().observe(this, event -> {
             if (event.getContentIfNotHandled() != null) {
                 setResult(RESULT_OK);
@@ -177,6 +224,7 @@ public class ExpenseFormActivity extends BaseActivity {
     protected void onSaveInstanceState(@NonNull Bundle outState) {
         super.onSaveInstanceState(outState);
         outState.putBoolean(KEY_PREFILLED, prefilled);
+        outState.putParcelable(KEY_CAMERA_URI, cameraUri);
     }
 
     // ---- Rendering ----
@@ -435,5 +483,117 @@ public class ExpenseFormActivity extends BaseActivity {
             share = row.findViewById(R.id.participant_share);
             error = row.findViewById(R.id.participant_error);
         }
+    }
+
+    // ---- Receipts (Project 2.5) ----
+
+    @Override
+    protected void onDestroy() {
+        super.onDestroy();
+        if (isFinishing()) {
+            // Photos taken with the camera are already compressed into the expense.
+            File[] files = new File(getCacheDir(), RECEIPT_PHOTO_DIR).listFiles();
+            if (files != null) {
+                for (File file : files) {
+                    //noinspection ResultOfMethodCallIgnored
+                    file.delete();
+                }
+            }
+        }
+    }
+
+    private void chooseReceiptSource() {
+        if (!viewModel.canAddReceipt()) {
+            showMessage(getString(R.string.receipt_limit, Receipt.MAX_PER_EXPENSE));
+            return;
+        }
+        String[] options = {getString(R.string.receipt_take_photo),
+                getString(R.string.receipt_choose_photo)};
+        new MaterialAlertDialogBuilder(this)
+                .setTitle(R.string.receipt_add_title)
+                .setItems(options, (dialog, which) -> {
+                    if (which == 0) {
+                        takeReceiptPhoto();
+                    } else {
+                        receiptPicker.launch(new PickVisualMediaRequest.Builder()
+                                .setMediaType(ActivityResultContracts.PickVisualMedia.ImageOnly
+                                        .INSTANCE)
+                                .build());
+                    }
+                })
+                .show();
+    }
+
+    private void takeReceiptPhoto() {
+        try {
+            File folder = new File(getCacheDir(), RECEIPT_PHOTO_DIR);
+            if (!folder.isDirectory() && !folder.mkdirs()) {
+                throw new IOException("Cannot create " + folder);
+            }
+            File photo = File.createTempFile("receipt-", ".jpg", folder);
+            cameraUri = FileProvider.getUriForFile(this, getPackageName() + ".fileprovider",
+                    photo);
+            receiptCamera.launch(cameraUri);
+        } catch (IOException | IllegalArgumentException | ActivityNotFoundException e) {
+            showMessage(getString(R.string.receipt_no_camera));
+        }
+    }
+
+    /** Reads and compresses the photo off the main thread, then adds it to the form. */
+    private void prepareReceipt(Uri uri) {
+        if (uri == null) {
+            return;
+        }
+        ExpenseViewModel model = viewModel;
+        ContentResolver resolver = getApplicationContext().getContentResolver();
+        Handler main = new Handler(Looper.getMainLooper());
+        String error = getString(R.string.receipt_read_error);
+        model.startReceiptPreparation();
+        new Thread(() -> {
+            try {
+                ReceiptImages.Prepared prepared = ReceiptImages.prepare(resolver, uri);
+                main.post(() -> model.finishReceiptPreparation(prepared.jpeg, prepared.width,
+                        prepared.height, null));
+            } catch (IOException | RuntimeException | OutOfMemoryError e) {
+                main.post(() -> model.finishReceiptPreparation(null, 0, 0, error));
+            }
+        }, "receipt-photo").start();
+    }
+
+    private void renderReceipts() {
+        List<ReceiptDraft> drafts = viewModel.getReceipts().getValue();
+        boolean preparing = Boolean.TRUE.equals(viewModel.getPreparingReceipt().getValue());
+        receiptsRow.removeAllViews();
+        LayoutInflater inflater = getLayoutInflater();
+        if (drafts != null) {
+            for (ReceiptDraft draft : drafts) {
+                View item = inflater.inflate(R.layout.item_receipt_thumbnail, receiptsRow, false);
+                ImageView image = item.findViewById(R.id.receipt_thumbnail);
+                image.setImageBitmap(thumbnailFor(draft));
+                View remove = item.findViewById(R.id.receipt_remove);
+                remove.setVisibility(View.VISIBLE);
+                remove.setOnClickListener(v -> viewModel.removeReceipt(draft.getKey()));
+                if (draft.isSaved()) {
+                    image.setOnClickListener(v -> startActivity(ReceiptViewerActivity.newIntent(
+                            this, draft.getReceipt().getGroupId(), draft.getReceipt().getId())));
+                }
+                receiptsRow.addView(item);
+            }
+        }
+        UiUtils.setVisible(receiptsScroll, drafts != null && !drafts.isEmpty());
+        addReceiptButton.setEnabled(!preparing && viewModel.canAddReceipt());
+        addReceiptButton.setText(preparing ? R.string.receipt_preparing
+                : R.string.action_add_receipt);
+    }
+
+    private Bitmap thumbnailFor(ReceiptDraft draft) {
+        Bitmap bitmap = thumbnails.get(draft.getKey());
+        if (bitmap == null) {
+            bitmap = ReceiptImages.thumbnail(draft.getReceipt().getImage());
+            if (bitmap != null) {
+                thumbnails.put(draft.getKey(), bitmap);
+            }
+        }
+        return bitmap;
     }
 }

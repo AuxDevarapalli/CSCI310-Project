@@ -267,6 +267,45 @@
                     android:maxLines="4" />
             </com.google.android.material.textfield.TextInputLayout>
 
+            <!-- Project 2.5: receipt photos, attached when creating or editing the expense. -->
+            <TextView
+                style="@style/SplitSmart.SectionTitle"
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:text="@string/section_receipts" />
+
+            <HorizontalScrollView
+                android:id="@+id/expense_receipts_scroll"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:scrollbars="none"
+                android:visibility="gone">
+
+                <LinearLayout
+                    android:id="@+id/expense_receipts"
+                    android:layout_width="wrap_content"
+                    android:layout_height="wrap_content"
+                    android:orientation="horizontal" />
+            </HorizontalScrollView>
+
+            <com.google.android.material.button.MaterialButton
+                android:id="@+id/expense_add_receipt"
+                style="@style/Widget.Material3.Button.OutlinedButton"
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:layout_marginTop="@dimen/space_s"
+                android:text="@string/action_add_receipt"
+                app:icon="@drawable/ic_add_photo" />
+
+            <TextView
+                android:id="@+id/expense_receipts_hint"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:layout_marginTop="@dimen/space_xs"
+                android:text="@string/receipts_form_hint"
+                android:textAppearance="?attr/textAppearanceBodySmall"
+                android:textColor="?attr/colorOnSurfaceVariant" />
+
             <!-- FR 2.4: the date is recorded automatically and cannot be edited. -->
             <TextView
                 android:id="@+id/expense_date"

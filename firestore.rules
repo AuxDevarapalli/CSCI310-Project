@@ -16,6 +16,8 @@ rules_version = '2';
 //     USC ID can be claimed by only one account (FR 1.2).
 //   * Payment reminders (Project 2.5) go from a member to another member of the same group,
 //     can be read only by those two people, and only the recipient can mark them read/unread.
+//   * Receipt photos (Project 2.5) can be viewed by every member, attached only by the creator
+//     of the expense, and deleted by their uploader, the expense's creator or the group owner.
 service cloud.firestore {
   match /databases/{database}/documents {
 
@@ -109,6 +111,52 @@ service cloud.firestore {
         && request.resource.data.name.size() > 0
         && validGroupPhoto();
       allow delete: if signedIn() && resource.data.ownerId == request.auth.uid;
+
+      // groups/{groupId}/receipts/{receiptId}: receipt photos (Project 2.5)
+      //   transactionId, uploaderId, createdAt, width, height, image (JPEG bytes)
+      match /receipts/{receiptId} {
+        function receiptGroup() {
+          return get(/databases/$(database)/documents/groups/$(groupId)).data;
+        }
+
+        function isReceiptMember() {
+          return signedIn() && request.auth.uid in receiptGroup().memberIds;
+        }
+
+        function expensePath(transactionId) {
+          return /databases/$(database)/documents/groups/$(groupId)/transactions/$(transactionId);
+        }
+
+        // Attached by the expense's creator (the only member who can create or edit it), as
+        // a bounded JPEG, to an expense that exists in this group.
+        function isValidReceipt(data) {
+          return data.keys().hasOnly(['transactionId', 'uploaderId', 'createdAt', 'width',
+                                      'height', 'image'])
+            && data.transactionId is string
+            && data.uploaderId == request.auth.uid
+            && data.createdAt is int
+            && data.width is int && data.width > 0
+            && data.height is int && data.height > 0
+            && data.image is bytes
+            && data.image.size() > 0
+            && data.image.size() <= 800000
+            && exists(expensePath(data.transactionId))
+            && get(expensePath(data.transactionId)).data.type == 'EXPENSE'
+            && get(expensePath(data.transactionId)).data.creatorId == request.auth.uid;
+        }
+
+        // Every member can view every receipt in the group (and query by expense).
+        allow read: if isReceiptMember();
+        allow create: if isReceiptMember() && isValidReceipt(request.resource.data);
+        // Receipts are replaced by deleting and adding, never edited.
+        allow update: if false;
+        allow delete: if isReceiptMember()
+          && (resource.data.uploaderId == request.auth.uid
+              || receiptGroup().ownerId == request.auth.uid
+              || (exists(expensePath(resource.data.transactionId))
+                  && get(expensePath(resource.data.transactionId)).data.creatorId
+                       == request.auth.uid));
+      }
 
       // groups/{groupId}/transactions/{transactionId}: expenses and settlements
       match /transactions/{transactionId} {

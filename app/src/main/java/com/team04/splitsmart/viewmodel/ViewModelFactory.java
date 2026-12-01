@@ -40,8 +40,9 @@ public class ViewModelFactory implements ViewModelProvider.Factory {
         }
         if (modelClass == ExpenseViewModel.class) {
             return (T) new ExpenseViewModel(c.getAuthRepository(), c.getGroupRepository(),
-                    c.getUserRepository(), c.getTransactionRepository(), c.getSplitCalculator(),
-                    c.getValidator(), c.getDateProvider());
+                    c.getUserRepository(), c.getTransactionRepository(),
+                    c.getReceiptRepository(), c.getSplitCalculator(), c.getValidator(),
+                    c.getDateProvider());
         }
         if (modelClass == SettlementViewModel.class) {
             return (T) new SettlementViewModel(c.getAuthRepository(), c.getGroupRepository(),
@@ -50,7 +51,8 @@ public class ViewModelFactory implements ViewModelProvider.Factory {
         }
         if (modelClass == TransactionDetailViewModel.class) {
             return (T) new TransactionDetailViewModel(c.getAuthRepository(),
-                    c.getGroupRepository(), c.getUserRepository(), c.getTransactionRepository());
+                    c.getGroupRepository(), c.getUserRepository(), c.getTransactionRepository(),
+                    c.getReceiptRepository());
         }
         if (modelClass == BalanceViewModel.class) {
             return (T) new BalanceViewModel(c.getAuthRepository(), c.getGroupRepository(),
@@ -65,6 +67,11 @@ public class ViewModelFactory implements ViewModelProvider.Factory {
         if (modelClass == SummaryViewModel.class) {
             return (T) new SummaryViewModel(c.getAuthRepository(), c.getTransactionRepository(),
                     c.getSummaryCalculator(), c.getDateProvider());
+        }
+        if (modelClass == ReceiptViewModel.class) {
+            return (T) new ReceiptViewModel(c.getAuthRepository(), c.getGroupRepository(),
+                    c.getUserRepository(), c.getTransactionRepository(),
+                    c.getReceiptRepository());
         }
         if (modelClass == RemindersViewModel.class) {
             return (T) new RemindersViewModel(c.getAuthRepository(), c.getUserRepository(),

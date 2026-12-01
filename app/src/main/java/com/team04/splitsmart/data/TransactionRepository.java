@@ -5,11 +5,13 @@ import com.google.firebase.firestore.DocumentReference;
 import com.google.firebase.firestore.DocumentSnapshot;
 import com.google.firebase.firestore.FirebaseFirestore;
 import com.google.firebase.firestore.QuerySnapshot;
+import com.google.firebase.firestore.WriteBatch;
 import com.team04.splitsmart.model.Expense;
 import com.team04.splitsmart.model.Settlement;
 import com.team04.splitsmart.model.Transaction;
 
 import java.util.ArrayList;
+import java.util.Collections;
 import java.util.List;
 import java.util.Map;
 
@@ -100,10 +102,34 @@ public class TransactionRepository {
                 FirestoreMapper.settlementToMap(settlement, nowMillis), callback);
     }
 
-    /** Deletes an expense or settlement (FR 2.7, FR 5.3). */
+    /**
+     * Deletes an expense or settlement (FR 2.7, FR 5.3). An expense's receipts (Project 2.5) are
+     * deleted in the same batch, so they never outlive it. If the receipts cannot be listed (for
+     * example because the database rules are older than this app), only the expense is deleted.
+     */
     public void deleteTransaction(String groupId, String transactionId,
                                   DataCallback<Void> callback) {
-        transactions(groupId).document(transactionId).delete()
+        DocumentReference transaction = transactions(groupId).document(transactionId);
+        ReceiptRepository.receipts(db, groupId)
+                .whereEqualTo(FirestoreMapper.TRANSACTION_ID, transactionId).get()
+                .addOnSuccessListener(query -> {
+                    List<DocumentReference> refs = new ArrayList<>();
+                    for (DocumentSnapshot snapshot : query.getDocuments()) {
+                        refs.add(snapshot.getReference());
+                    }
+                    refs.add(transaction);
+                    deleteAll(refs, callback);
+                })
+                .addOnFailureListener(e -> deleteAll(Collections.singletonList(transaction),
+                        callback));
+    }
+
+    private void deleteAll(List<DocumentReference> refs, DataCallback<Void> callback) {
+        WriteBatch batch = db.batch();
+        for (DocumentReference ref : refs) {
+            batch.delete(ref);
+        }
+        batch.commit()
                 .addOnSuccessListener(ignored -> callback.onSuccess(null))
                 .addOnFailureListener(e -> callback.onFailure(FirebaseErrors.wrap(e)));
     }

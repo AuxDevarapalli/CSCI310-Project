@@ -1,0 +1,35 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- One receipt photo in a row of thumbnails (expense form and expense details, Project 2.5). -->
+<FrameLayout xmlns:android="http://schemas.android.com/apk/res/android"
+    xmlns:app="http://schemas.android.com/apk/res-auto"
+    android:layout_width="96dp"
+    android:layout_height="112dp"
+    android:layout_marginEnd="@dimen/space_s">
+
+    <ImageView
+        android:id="@+id/receipt_thumbnail"
+        android:layout_width="match_parent"
+        android:layout_height="match_parent"
+        android:background="@drawable/bg_receipt_thumbnail"
+        android:clipToOutline="true"
+        android:contentDescription="@string/cd_receipt_thumbnail"
+        android:foreground="?attr/selectableItemBackground"
+        android:padding="2dp"
+        android:scaleType="fitCenter" />
+
+    <com.google.android.material.button.MaterialButton
+        android:id="@+id/receipt_remove"
+        style="@style/Widget.Material3.Button.IconButton.Filled.Tonal"
+        android:layout_width="36dp"
+        android:layout_height="36dp"
+        android:layout_gravity="top|end"
+        android:contentDescription="@string/action_remove_receipt"
+        android:insetLeft="0dp"
+        android:insetTop="0dp"
+        android:insetRight="0dp"
+        android:insetBottom="0dp"
+        android:padding="6dp"
+        android:visibility="gone"
+        app:icon="@drawable/ic_close"
+        app:iconSize="18dp" />
+</FrameLayout>

@@ -24,6 +24,7 @@ import androidx.test.core.app.ApplicationProvider;
 import com.team04.splitsmart.R;
 import com.team04.splitsmart.data.FakeRepositories.FakeAuth;
 import com.team04.splitsmart.data.FakeRepositories.FakeGroups;
+import com.team04.splitsmart.data.FakeRepositories.FakeReceipts;
 import com.team04.splitsmart.data.FakeRepositories.FakeReminders;
 import com.team04.splitsmart.data.FakeRepositories.FakeTransactions;
 import com.team04.splitsmart.data.FakeRepositories.FakeUsers;
@@ -78,7 +79,7 @@ public class ReminderScreensTest {
         TestSplitSmartApp app = ApplicationProvider.getApplicationContext();
         app.setContainer(new AppContainer(new FakeAuth(uid), new FakeUsers(alice, bob, carol),
                 new FakeGroups(roadTrip), new FakeTransactions().with(GROUP, Arrays.asList(gas)),
-                reminders, new DateProvider()));
+                reminders, new FakeReceipts(), new DateProvider()));
     }
 
     @Before

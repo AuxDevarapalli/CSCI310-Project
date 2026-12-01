@@ -477,3 +477,93 @@ describe('reminders/{id} (Project 2.5: in-app payment reminders)', () => {
     await assertFails(setDoc(reminderDoc(as(ALICE), 'r2'), reminder(ALICE, BOB)));
   });
 });
+
+// ---- Project 2.5: receipt photos ----
+
+// Shaped like FirestoreMapper.receiptToMap writes them.
+const jpeg = (size) => Bytes.fromUint8Array(new Uint8Array(size).fill(7));
+const receipt = (uploader, transactionId, extra = {}) => ({
+  transactionId,
+  uploaderId: uploader,
+  createdAt: 4,
+  width: 1200,
+  height: 1600,
+  image: jpeg(2048),
+  ...extra,
+});
+const receiptDoc = (db, id) => doc(db, 'groups', GROUP, 'receipts', id);
+
+describe('groups/{groupId}/receipts (Project 2.5: receipt photos)', () => {
+  beforeEach(async () => {
+    await seed(async (db) => {
+      // Alice owns the group; Bob created the dinner expense and a settlement.
+      await setDoc(doc(db, 'groups', GROUP), group(ALICE, [ALICE, BOB, CAROL]));
+      await setDoc(txDoc(db, 'bobDinner'), expense(BOB, BOB, [share(ALICE, 500), share(BOB, 500)]));
+      await setDoc(txDoc(db, 'bobPayback'), settlement(BOB, ALICE, 100));
+    });
+  });
+
+  test("an expense's creator can attach receipt photos to it", async () => {
+    await assertSucceeds(setDoc(receiptDoc(as(BOB), 'r1'), receipt(BOB, 'bobDinner')));
+    await assertSucceeds(setDoc(receiptDoc(as(BOB), 'r2'), receipt(BOB, 'bobDinner', { createdAt: 5 })));
+  });
+
+  test('other members and outsiders cannot attach receipts to it', async () => {
+    await assertFails(setDoc(receiptDoc(as(ALICE), 'r1'), receipt(ALICE, 'bobDinner')));
+    await assertFails(setDoc(receiptDoc(as(BOB), 'r2'), receipt(ALICE, 'bobDinner')));
+    await seed((db) => setDoc(doc(db, 'groups', GROUP), group(ALICE, [ALICE, BOB])));
+    await assertFails(setDoc(receiptDoc(as(CAROL), 'r3'), receipt(CAROL, 'bobDinner')));
+  });
+
+  test('a receipt needs an existing expense, a bounded image and only the known fields', async () => {
+    const bob = as(BOB);
+    await assertFails(setDoc(receiptDoc(bob, 'noExpense'), receipt(BOB, 'missing')));
+    await assertFails(setDoc(receiptDoc(bob, 'settlement'), receipt(BOB, 'bobPayback')));
+    await assertFails(setDoc(receiptDoc(bob, 'empty'), receipt(BOB, 'bobDinner', { image: jpeg(0) })));
+    await assertFails(setDoc(receiptDoc(bob, 'huge'), receipt(BOB, 'bobDinner', { image: jpeg(800001) })));
+    await assertFails(setDoc(receiptDoc(bob, 'notBytes'), receipt(BOB, 'bobDinner', { image: 'abc' })));
+    await assertFails(setDoc(receiptDoc(bob, 'noWidth'), receipt(BOB, 'bobDinner', { width: 0 })));
+    await assertFails(setDoc(receiptDoc(bob, 'extra'), receipt(BOB, 'bobDinner', { caption: 'hi' })));
+    await assertSucceeds(setDoc(receiptDoc(bob, 'max'), receipt(BOB, 'bobDinner', { image: jpeg(800000) })));
+  });
+
+  test('every member can view receipts and query them by expense; outsiders cannot', async () => {
+    await seed((db) => setDoc(doc(db, 'groups', GROUP, 'receipts', 'r1'), receipt(BOB, 'bobDinner')));
+    await assertSucceeds(getDoc(receiptDoc(as(CAROL), 'r1')));
+    await assertSucceeds(getDocs(query(collection(as(ALICE), 'groups', GROUP, 'receipts'),
+      where('transactionId', '==', 'bobDinner'))));
+    await seed((db) => setDoc(doc(db, 'groups', GROUP), group(ALICE, [ALICE, BOB])));
+    await assertFails(getDoc(receiptDoc(as(CAROL), 'r1')));
+  });
+
+  test('receipts cannot be edited; the uploader or the group owner can delete them', async () => {
+    await seed(async (db) => {
+      await setDoc(doc(db, 'groups', GROUP, 'receipts', 'r1'), receipt(BOB, 'bobDinner'));
+      await setDoc(doc(db, 'groups', GROUP, 'receipts', 'r2'), receipt(BOB, 'bobDinner'));
+    });
+    await assertFails(updateDoc(receiptDoc(as(BOB), 'r1'), { width: 10 }));
+    await assertFails(deleteDoc(receiptDoc(as(CAROL), 'r1')));
+    await assertSucceeds(deleteDoc(receiptDoc(as(BOB), 'r1')));
+    await assertSucceeds(deleteDoc(receiptDoc(as(ALICE), 'r2')));
+  });
+
+  test('deleting an expense deletes its receipts in the same batch', async () => {
+    await seed((db) => setDoc(doc(db, 'groups', GROUP, 'receipts', 'r1'), receipt(BOB, 'bobDinner')));
+    const bob = as(BOB);
+    const batch = writeBatch(bob);
+    batch.delete(receiptDoc(bob, 'r1'));
+    batch.delete(txDoc(bob, 'bobDinner'));
+    await assertSucceeds(batch.commit());
+  });
+
+  test('the owner can delete the group together with every receipt', async () => {
+    await seed((db) => setDoc(doc(db, 'groups', GROUP, 'receipts', 'r1'), receipt(BOB, 'bobDinner')));
+    const alice = as(ALICE);
+    const batch = writeBatch(alice);
+    batch.delete(receiptDoc(alice, 'r1'));
+    batch.delete(txDoc(alice, 'bobDinner'));
+    batch.delete(txDoc(alice, 'bobPayback'));
+    batch.delete(doc(alice, 'groups', GROUP));
+    await assertSucceeds(batch.commit());
+  });
+});

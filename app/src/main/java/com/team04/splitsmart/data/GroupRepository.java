@@ -139,21 +139,31 @@ public class GroupRepository {
     }
 
     /**
-     * Owner-only: deletes the group together with all of its expenses and settlements (FR 1.7).
-     * Transactions are removed in batches and the group document goes in the final batch.
+     * Owner-only: deletes the group together with all of its expenses and settlements (FR 1.7)
+     * and their receipt photos (Project 2.5). Receipts go first, then transactions, in batches;
+     * the group document goes in the final batch, so the rules can still check ownership.
      */
     public void deleteGroup(String groupId, DataCallback<Void> callback) {
         DocumentReference groupRef = db.collection(FirestoreMapper.GROUPS).document(groupId);
-        groupRef.collection(FirestoreMapper.TRANSACTIONS).get()
-                .addOnSuccessListener(query -> {
-                    List<DocumentReference> refs = new ArrayList<>();
-                    for (DocumentSnapshot snapshot : query.getDocuments()) {
-                        refs.add(snapshot.getReference());
+        List<DocumentReference> refs = new ArrayList<>();
+        groupRef.collection(FirestoreMapper.RECEIPTS).get()
+                .addOnCompleteListener(receipts -> {
+                    // If the receipts cannot be listed (older rules), delete everything else.
+                    if (receipts.isSuccessful() && receipts.getResult() != null) {
+                        for (DocumentSnapshot snapshot : receipts.getResult().getDocuments()) {
+                            refs.add(snapshot.getReference());
+                        }
                     }
-                    refs.add(groupRef);
-                    commitDeletes(refs, 0, callback);
-                })
-                .addOnFailureListener(e -> callback.onFailure(FirebaseErrors.wrap(e)));
+                    groupRef.collection(FirestoreMapper.TRANSACTIONS).get()
+                            .addOnSuccessListener(query -> {
+                                for (DocumentSnapshot snapshot : query.getDocuments()) {
+                                    refs.add(snapshot.getReference());
+                                }
+                                refs.add(groupRef);
+                                commitDeletes(refs, 0, callback);
+                            })
+                            .addOnFailureListener(e -> callback.onFailure(FirebaseErrors.wrap(e)));
+                });
     }
 
     private void commitDeletes(List<DocumentReference> refs, int start, DataCallback<Void> callback) {

@@ -2,6 +2,7 @@ package com.team04.splitsmart.ui;
 
 import android.content.Context;
 import android.content.Intent;
+import android.graphics.Bitmap;
 import android.os.Bundle;
 import android.view.LayoutInflater;
 import android.view.Menu;
@@ -17,6 +18,7 @@ import com.google.android.material.appbar.MaterialToolbar;
 import com.team04.splitsmart.R;
 import com.team04.splitsmart.logic.validation.Money;
 import com.team04.splitsmart.model.Expense;
+import com.team04.splitsmart.model.Receipt;
 import com.team04.splitsmart.model.Settlement;
 import com.team04.splitsmart.model.Share;
 import com.team04.splitsmart.model.SplitMethod;
@@ -24,12 +26,15 @@ import com.team04.splitsmart.model.Transaction;
 import com.team04.splitsmart.model.User;
 import com.team04.splitsmart.viewmodel.TransactionDetailViewModel;
 
+import java.util.HashMap;
+import java.util.List;
 import java.util.Map;
 
 /**
  * Complete information about one expense or settlement (FR 5.5). Every member can view it;
  * only its creator sees Edit and Delete (FR 2.7, FR 5.3), and deleting asks for confirmation
- * (FR 2.8).
+ * (FR 2.8). Project 2.5: an expense also shows its receipt photos; tapping one opens it full
+ * screen.
  */
 public class TransactionDetailActivity extends BaseActivity {
     private static final String EXTRA_GROUP_ID = "groupId";
@@ -54,6 +59,12 @@ public class TransactionDetailActivity extends BaseActivity {
     private TextView note;
     private TextView createdBy;
     private TextView permissionNote;
+    private View receiptsSection;
+    private TextView receiptsTitle;
+    private LinearLayout receiptsRow;
+    private View receiptsScroll;
+    private TextView receiptsEmpty;
+    private final Map<String, Bitmap> thumbnails = new HashMap<>();
 
     public static Intent newIntent(Context context, String groupId, String transactionId) {
         return new Intent(context, TransactionDetailActivity.class)
@@ -103,11 +114,17 @@ public class TransactionDetailActivity extends BaseActivity {
         note = findViewById(R.id.detail_note);
         createdBy = findViewById(R.id.detail_created_by);
         permissionNote = findViewById(R.id.detail_permission_note);
+        receiptsSection = findViewById(R.id.detail_receipts_section);
+        receiptsTitle = findViewById(R.id.detail_receipts_title);
+        receiptsRow = findViewById(R.id.detail_receipts);
+        receiptsScroll = findViewById(R.id.detail_receipts_scroll);
+        receiptsEmpty = findViewById(R.id.detail_receipts_empty);
         TextView errorText = findViewById(R.id.detail_error);
         View progress = findViewById(R.id.detail_progress);
 
         viewModel.getTransaction().observe(this, transaction -> render());
         viewModel.getUsers().observe(this, users -> render());
+        viewModel.getReceipts().observe(this, receipts -> renderReceipts());
         viewModel.getLoading().observe(this,
                 loading -> UiUtils.setVisible(progress, Boolean.TRUE.equals(loading)));
         viewModel.getLoadError().observe(this, error -> {
@@ -182,6 +199,40 @@ public class TransactionDetailActivity extends BaseActivity {
                     ? R.string.detail_only_creator_expense
                     : R.string.detail_only_creator_settlement, creator));
         }
+    }
+
+    /** Project 2.5: the expense's receipt photos, or a short note when there are none. */
+    private void renderReceipts() {
+        Transaction transaction = viewModel.getTransaction().getValue();
+        List<Receipt> receipts = viewModel.getReceipts().getValue();
+        boolean expense = transaction instanceof Expense;
+        UiUtils.setVisible(receiptsSection, expense);
+        if (!expense || receipts == null) {
+            return;
+        }
+        receiptsTitle.setText(receipts.isEmpty() ? getString(R.string.section_receipts)
+                : getString(R.string.receipts_title_count, receipts.size()));
+        receiptsRow.removeAllViews();
+        for (Receipt receipt : receipts) {
+            View item = getLayoutInflater().inflate(R.layout.item_receipt_thumbnail, receiptsRow,
+                    false);
+            ImageView image = item.findViewById(R.id.receipt_thumbnail);
+            Bitmap bitmap = thumbnails.get(receipt.getId());
+            if (bitmap == null) {
+                bitmap = ReceiptImages.thumbnail(receipt.getImage());
+                if (bitmap != null) {
+                    thumbnails.put(receipt.getId(), bitmap);
+                }
+            }
+            image.setImageBitmap(bitmap);
+            image.setOnClickListener(v -> startActivity(
+                    ReceiptViewerActivity.newIntent(this, groupId, receipt.getId())));
+            receiptsRow.addView(item);
+        }
+        UiUtils.setVisible(receiptsScroll, !receipts.isEmpty());
+        UiUtils.setVisible(receiptsEmpty, receipts.isEmpty());
+        receiptsEmpty.setText(viewModel.canEdit() ? R.string.receipts_empty_creator
+                : R.string.receipts_empty_member);
     }
 
     private void renderExpense(Expense expense, Map<String, User> users, String me) {
