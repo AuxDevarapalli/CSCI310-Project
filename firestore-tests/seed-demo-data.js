@@ -1,6 +1,8 @@
 // Prepares the data for the Project 2.3 demo checklist: four accounts (Alice, Bob, Carol and
 // David), five groups with different owners, and expenses and settlements across two months that
 // reproduce the checklist's example numbers. README section 4 lists what each group shows.
+// Project 2.5 adds two payment reminders for Alice (one unread) and a receipt photo on
+// "Pizza night" in Dinner Club (demo-receipt.jpg).
 //
 //   npm run emulators       # terminal 1: local Auth + Firestore emulators
 //   npm run seed:emulator   # terminal 2: fill the emulators
@@ -15,7 +17,7 @@ import {
   connectAuthEmulator, createUserWithEmailAndPassword, getAuth, signInWithEmailAndPassword,
 } from 'firebase/auth';
 import {
-  addDoc, collection, connectFirestoreEmulator, doc, getDoc, getDocs, getFirestore, query,
+  addDoc, Bytes, collection, connectFirestoreEmulator, doc, getDoc, getDocs, getFirestore, query,
   runTransaction, updateDoc, where, writeBatch,
 } from 'firebase/firestore';
 
@@ -94,7 +96,7 @@ async function ensureProfile(key) {
   });
 }
 
-/** Deletes every group this demo user owns, with its expenses and settlements. */
+/** Deletes every group this demo user owns, with its expenses, settlements and receipts. */
 async function deleteOwnedGroups(key) {
   const groups = await getDocs(query(collection(db, 'groups'),
     where('memberIds', 'array-contains', uid[key])));
@@ -103,14 +105,36 @@ async function deleteOwnedGroups(key) {
     if (group.data().ownerId !== uid[key]) {
       continue;
     }
+    const receipts = await getDocs(collection(db, 'groups', group.id, 'receipts'));
     const transactions = await getDocs(collection(db, 'groups', group.id, 'transactions'));
     const batch = writeBatch(db);
+    receipts.docs.forEach((r) => batch.delete(r.ref));
     transactions.docs.forEach((t) => batch.delete(t.ref));
     batch.delete(group.ref);
     await batch.commit();
     deleted++;
   }
   return deleted;
+}
+
+/** Deletes every payment reminder this demo user sent or received (Project 2.5). */
+async function deleteReminders(key) {
+  const batch = writeBatch(db);
+  for (const field of ['senderId', 'recipientId']) {
+    const reminders = await getDocs(query(collection(db, 'reminders'), where(field, '==', uid[key])));
+    reminders.docs.forEach((r) => batch.delete(r.ref));
+  }
+  await batch.commit();
+}
+
+/** Like the app's Remind button: from a member who is owed money to the member who owes it. */
+async function sendReminder(groupId, groupName, from, to, amountCents, message, createdAt) {
+  await signInAs(from);
+  const ref = await addDoc(collection(db, 'reminders'), {
+    groupId, groupName, senderId: uid[from], recipientId: uid[to], amountCents, message,
+    createdAt, read: false,
+  });
+  return ref;
 }
 
 async function createGroup(ownerKey, name, description, memberKeys) {
@@ -150,11 +174,14 @@ function settlement(payer, receiver, amountCents, when, extra = {}) {
   };
 }
 
+/** Adds the transactions in order and returns their new ids. */
 async function addTransactions(groupId, transactions) {
+  const ids = [];
   for (const t of transactions) {
     await signInAs(t.creator);
-    await addDoc(collection(db, 'groups', groupId, 'transactions'), t.data);
+    ids.push((await addDoc(collection(db, 'groups', groupId, 'transactions'), t.data)).id);
   }
+  return ids;
 }
 
 async function main() {
@@ -166,6 +193,7 @@ async function main() {
     uid[key] = await signInAs(key);
     await ensureProfile(key);
     const deleted = await deleteOwnedGroups(key);
+    await deleteReminders(key);
     console.log(`  ${USERS[key].name.padEnd(5)} ${USERS[key].email}${deleted ? ` (removed ${deleted} old group(s))` : ''}`);
   }
 
@@ -202,7 +230,7 @@ async function main() {
   // Last month: 2 expenses, $60.00 (Entertainment $30.00 + Food $30.00).
   const dinner = await createGroup('david', 'Dinner Club', 'Fridays after class',
     ['alice', 'bob', 'carol']);
-  await addTransactions(dinner, [
+  const dinnerIds = await addTransactions(dinner, [
     expense('Concert tickets', 3000, 'ENTERTAINMENT', 'david', 'PERCENTAGE',
       [['david', 1500, 5000], ['alice', 600, 2000], ['bob', 900, 3000], ['carol', 0, 0]], inLastMonth(),
       { note: '20% / 30% / 50%, Carol 0%' }),
@@ -217,6 +245,26 @@ async function main() {
     settlement('carol', 'bob', 400, today(), { creator: 'bob', note: 'Cash' }),
   ]);
 
+  // Project 2.5, receipt management: Alice (who created "Pizza night") attached the receipt.
+  // demo-receipt.jpg is a made-up receipt that says it is demo data.
+  const pizzaNightId = dinnerIds[2];
+  const receiptJpeg = readFileSync(new URL('./demo-receipt.jpg', import.meta.url));
+  await signInAs('alice');
+  await addDoc(collection(db, 'groups', dinner, 'receipts'), {
+    transactionId: pizzaNightId, uploaderId: uid.alice, createdAt: today().createdAt,
+    width: 900, height: 1400, image: Bytes.fromUint8Array(new Uint8Array(receiptJpeg)),
+  });
+
+  // Project 2.5, in-app reminders: Alice owes Bob $11.00 in Road Trip and David $11.00 in
+  // Dinner Club. Bob's reminder is unread (badge 1); David's was already read.
+  const hour = 3_600_000;
+  await sendReminder(roadTrip, 'Road Trip', 'bob', 'alice', 1100,
+    'Gas and snacks from San Diego. Venmo me when you can!', Date.now() - 2 * hour);
+  const read = await sendReminder(dinner, 'Dinner Club', 'david', 'alice', 1100,
+    'Concert tickets + farmers market from last month', Date.now() - 26 * hour);
+  await signInAs('alice');
+  await updateDoc(read, { read: true });
+
   // Feature 1: a group to delete, with an expense and a settlement that disappear with it.
   const disposable = await createGroup('alice', 'Delete Me', 'For the group deletion demo', ['bob']);
   await addTransactions(disposable, [
@@ -225,6 +273,7 @@ async function main() {
   ]);
 
   console.log('Created Apartment 4B, Road Trip, Study Group, Dinner Club and Delete Me.');
+  console.log('Added a receipt to Pizza night and two payment reminders for Alice (one unread).');
   console.log('Log in with any demo email above; the shared password is in this script and README section 4.');
   process.exit(0);
 }

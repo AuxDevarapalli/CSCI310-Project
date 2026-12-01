@@ -372,3 +372,198 @@ describe('groups/{groupId}/transactions (FR 2.x, FR 5.x)', () => {
     await assertFails(deleteDoc(txDoc(as(BOB), 'aliceExpense')));
   });
 });
+
+// ---- Project 2.5: in-app payment reminders ----
+
+// Shaped like FirestoreMapper.reminderToMap writes them.
+const reminder = (sender, recipient, extra = {}) => ({
+  groupId: GROUP,
+  groupName: 'Roommates',
+  senderId: sender,
+  recipientId: recipient,
+  amountCents: 1100,
+  message: 'Venmo me when you can',
+  createdAt: 3,
+  read: false,
+  ...extra,
+});
+const reminderDoc = (db, id) => doc(db, 'reminders', id);
+
+describe('reminders/{id} (Project 2.5: in-app payment reminders)', () => {
+  beforeEach(async () => {
+    await seed((db) => setDoc(doc(db, 'groups', GROUP), group(ALICE, [ALICE, BOB])));
+  });
+
+  test('a member can remind another member of the same group', async () => {
+    await assertSucceeds(setDoc(reminderDoc(as(ALICE), 'r1'), reminder(ALICE, BOB)));
+    await assertSucceeds(setDoc(reminderDoc(as(BOB), 'r2'), reminder(BOB, ALICE, { message: '' })));
+  });
+
+  test('a reminder must come from the caller, go to another member, and start unread', async () => {
+    const db = as(ALICE);
+    await assertFails(setDoc(reminderDoc(db, 'pretend'), reminder(BOB, ALICE)));
+    await assertFails(setDoc(reminderDoc(db, 'self'), reminder(ALICE, ALICE)));
+    await assertFails(setDoc(reminderDoc(db, 'outsider'), reminder(ALICE, CAROL)));
+    await assertFails(setDoc(reminderDoc(db, 'alreadyRead'), reminder(ALICE, BOB, { read: true })));
+  });
+
+  test('someone outside the group cannot send reminders in it', async () => {
+    await assertFails(setDoc(reminderDoc(as(CAROL), 'r1'), reminder(CAROL, BOB)));
+  });
+
+  test('the amount, message, group and fields are checked', async () => {
+    const db = as(ALICE);
+    await assertFails(setDoc(reminderDoc(db, 'zero'), reminder(ALICE, BOB, { amountCents: 0 })));
+    await assertFails(setDoc(reminderDoc(db, 'negative'), reminder(ALICE, BOB, { amountCents: -5 })));
+    await assertFails(setDoc(reminderDoc(db, 'fraction'), reminder(ALICE, BOB, { amountCents: 10.5 })));
+    await assertFails(setDoc(reminderDoc(db, 'huge'), reminder(ALICE, BOB, { amountCents: 100000001 })));
+    await assertFails(setDoc(reminderDoc(db, 'long'), reminder(ALICE, BOB, { message: 'x'.repeat(201) })));
+    await assertFails(setDoc(reminderDoc(db, 'fakeName'), reminder(ALICE, BOB, { groupName: 'Fake group' })));
+    await assertFails(setDoc(reminderDoc(db, 'noGroup'), reminder(ALICE, BOB, { groupId: 'missing' })));
+    await assertFails(setDoc(reminderDoc(db, 'extra'), reminder(ALICE, BOB, { urgent: true })));
+    await assertSucceeds(setDoc(reminderDoc(db, 'max'), reminder(ALICE, BOB, { message: 'x'.repeat(200) })));
+  });
+
+  test('only the sender and the recipient can read a reminder; inbox queries are allowed', async () => {
+    await seed((db) => setDoc(doc(db, 'reminders', 'r1'), reminder(ALICE, BOB)));
+    await assertSucceeds(getDoc(reminderDoc(as(BOB), 'r1')));
+    await assertSucceeds(getDoc(reminderDoc(as(ALICE), 'r1')));
+    await assertFails(getDoc(reminderDoc(as(CAROL), 'r1')));
+    await assertFails(getDoc(reminderDoc(anonymous(), 'r1')));
+    await assertSucceeds(getDocs(query(collection(as(BOB), 'reminders'), where('recipientId', '==', BOB))));
+    await assertSucceeds(getDocs(query(collection(as(ALICE), 'reminders'), where('senderId', '==', ALICE))));
+    await assertFails(getDocs(collection(as(BOB), 'reminders')));
+    await assertFails(getDocs(query(collection(as(CAROL), 'reminders'), where('recipientId', '==', BOB))));
+  });
+
+  test('only the recipient can mark a reminder read or unread, and nothing else can change', async () => {
+    await seed((db) => setDoc(doc(db, 'reminders', 'r1'), reminder(ALICE, BOB)));
+    const bob = as(BOB);
+    await assertSucceeds(updateDoc(reminderDoc(bob, 'r1'), { read: true }));
+    await assertSucceeds(updateDoc(reminderDoc(bob, 'r1'), { read: false }));
+    await assertFails(updateDoc(reminderDoc(bob, 'r1'), { amountCents: 1 }));
+    await assertFails(updateDoc(reminderDoc(bob, 'r1'), { read: true, message: 'edited' }));
+    await assertFails(updateDoc(reminderDoc(bob, 'r1'), { read: 'yes' }));
+    await assertFails(updateDoc(reminderDoc(as(ALICE), 'r1'), { read: true }));
+  });
+
+  test('"Mark all as read" works as one batch for the recipient', async () => {
+    await seed(async (db) => {
+      await setDoc(doc(db, 'reminders', 'r1'), reminder(ALICE, BOB));
+      await setDoc(doc(db, 'reminders', 'r2'), reminder(ALICE, BOB, { createdAt: 4 }));
+    });
+    const bob = as(BOB);
+    const batch = writeBatch(bob);
+    batch.update(reminderDoc(bob, 'r1'), { read: true });
+    batch.update(reminderDoc(bob, 'r2'), { read: true });
+    await assertSucceeds(batch.commit());
+  });
+
+  test('the sender or the recipient can delete a reminder; nobody else can', async () => {
+    await seed(async (db) => {
+      await setDoc(doc(db, 'reminders', 'r1'), reminder(ALICE, BOB));
+      await setDoc(doc(db, 'reminders', 'r2'), reminder(ALICE, BOB));
+    });
+    await assertFails(deleteDoc(reminderDoc(as(CAROL), 'r1')));
+    await assertSucceeds(deleteDoc(reminderDoc(as(BOB), 'r1')));
+    await assertSucceeds(deleteDoc(reminderDoc(as(ALICE), 'r2')));
+  });
+
+  test('a reminder stays readable after its group is deleted', async () => {
+    await seed((db) => setDoc(doc(db, 'reminders', 'r1'), reminder(ALICE, BOB)));
+    await assertSucceeds(deleteDoc(doc(as(ALICE), 'groups', GROUP)));
+    await assertSucceeds(getDoc(reminderDoc(as(BOB), 'r1')));
+    await assertSucceeds(updateDoc(reminderDoc(as(BOB), 'r1'), { read: true }));
+    await assertFails(setDoc(reminderDoc(as(ALICE), 'r2'), reminder(ALICE, BOB)));
+  });
+});
+
+// ---- Project 2.5: receipt photos ----
+
+// Shaped like FirestoreMapper.receiptToMap writes them.
+const jpeg = (size) => Bytes.fromUint8Array(new Uint8Array(size).fill(7));
+const receipt = (uploader, transactionId, extra = {}) => ({
+  transactionId,
+  uploaderId: uploader,
+  createdAt: 4,
+  width: 1200,
+  height: 1600,
+  image: jpeg(2048),
+  ...extra,
+});
+const receiptDoc = (db, id) => doc(db, 'groups', GROUP, 'receipts', id);
+
+describe('groups/{groupId}/receipts (Project 2.5: receipt photos)', () => {
+  beforeEach(async () => {
+    await seed(async (db) => {
+      // Alice owns the group; Bob created the dinner expense and a settlement.
+      await setDoc(doc(db, 'groups', GROUP), group(ALICE, [ALICE, BOB, CAROL]));
+      await setDoc(txDoc(db, 'bobDinner'), expense(BOB, BOB, [share(ALICE, 500), share(BOB, 500)]));
+      await setDoc(txDoc(db, 'bobPayback'), settlement(BOB, ALICE, 100));
+    });
+  });
+
+  test("an expense's creator can attach receipt photos to it", async () => {
+    await assertSucceeds(setDoc(receiptDoc(as(BOB), 'r1'), receipt(BOB, 'bobDinner')));
+    await assertSucceeds(setDoc(receiptDoc(as(BOB), 'r2'), receipt(BOB, 'bobDinner', { createdAt: 5 })));
+  });
+
+  test('other members and outsiders cannot attach receipts to it', async () => {
+    await assertFails(setDoc(receiptDoc(as(ALICE), 'r1'), receipt(ALICE, 'bobDinner')));
+    await assertFails(setDoc(receiptDoc(as(BOB), 'r2'), receipt(ALICE, 'bobDinner')));
+    await seed((db) => setDoc(doc(db, 'groups', GROUP), group(ALICE, [ALICE, BOB])));
+    await assertFails(setDoc(receiptDoc(as(CAROL), 'r3'), receipt(CAROL, 'bobDinner')));
+  });
+
+  test('a receipt needs an existing expense, a bounded image and only the known fields', async () => {
+    const bob = as(BOB);
+    await assertFails(setDoc(receiptDoc(bob, 'noExpense'), receipt(BOB, 'missing')));
+    await assertFails(setDoc(receiptDoc(bob, 'settlement'), receipt(BOB, 'bobPayback')));
+    await assertFails(setDoc(receiptDoc(bob, 'empty'), receipt(BOB, 'bobDinner', { image: jpeg(0) })));
+    await assertFails(setDoc(receiptDoc(bob, 'huge'), receipt(BOB, 'bobDinner', { image: jpeg(800001) })));
+    await assertFails(setDoc(receiptDoc(bob, 'notBytes'), receipt(BOB, 'bobDinner', { image: 'abc' })));
+    await assertFails(setDoc(receiptDoc(bob, 'noWidth'), receipt(BOB, 'bobDinner', { width: 0 })));
+    await assertFails(setDoc(receiptDoc(bob, 'extra'), receipt(BOB, 'bobDinner', { caption: 'hi' })));
+    await assertSucceeds(setDoc(receiptDoc(bob, 'max'), receipt(BOB, 'bobDinner', { image: jpeg(800000) })));
+  });
+
+  test('every member can view receipts and query them by expense; outsiders cannot', async () => {
+    await seed((db) => setDoc(doc(db, 'groups', GROUP, 'receipts', 'r1'), receipt(BOB, 'bobDinner')));
+    await assertSucceeds(getDoc(receiptDoc(as(CAROL), 'r1')));
+    await assertSucceeds(getDocs(query(collection(as(ALICE), 'groups', GROUP, 'receipts'),
+      where('transactionId', '==', 'bobDinner'))));
+    await seed((db) => setDoc(doc(db, 'groups', GROUP), group(ALICE, [ALICE, BOB])));
+    await assertFails(getDoc(receiptDoc(as(CAROL), 'r1')));
+  });
+
+  test('receipts cannot be edited; the uploader or the group owner can delete them', async () => {
+    await seed(async (db) => {
+      await setDoc(doc(db, 'groups', GROUP, 'receipts', 'r1'), receipt(BOB, 'bobDinner'));
+      await setDoc(doc(db, 'groups', GROUP, 'receipts', 'r2'), receipt(BOB, 'bobDinner'));
+    });
+    await assertFails(updateDoc(receiptDoc(as(BOB), 'r1'), { width: 10 }));
+    await assertFails(deleteDoc(receiptDoc(as(CAROL), 'r1')));
+    await assertSucceeds(deleteDoc(receiptDoc(as(BOB), 'r1')));
+    await assertSucceeds(deleteDoc(receiptDoc(as(ALICE), 'r2')));
+  });
+
+  test('deleting an expense deletes its receipts in the same batch', async () => {
+    await seed((db) => setDoc(doc(db, 'groups', GROUP, 'receipts', 'r1'), receipt(BOB, 'bobDinner')));
+    const bob = as(BOB);
+    const batch = writeBatch(bob);
+    batch.delete(receiptDoc(bob, 'r1'));
+    batch.delete(txDoc(bob, 'bobDinner'));
+    await assertSucceeds(batch.commit());
+  });
+
+  test('the owner can delete the group together with every receipt', async () => {
+    await seed((db) => setDoc(doc(db, 'groups', GROUP, 'receipts', 'r1'), receipt(BOB, 'bobDinner')));
+    const alice = as(ALICE);
+    const batch = writeBatch(alice);
+    batch.delete(receiptDoc(alice, 'r1'));
+    batch.delete(txDoc(alice, 'bobDinner'));
+    batch.delete(txDoc(alice, 'bobPayback'));
+    batch.delete(doc(alice, 'groups', GROUP));
+    await assertSucceeds(batch.commit());
+  });
+});

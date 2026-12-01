@@ -3,6 +3,8 @@ package com.team04.splitsmart;
 import android.app.Application;
 import android.content.Context;
 
+import androidx.annotation.VisibleForTesting;
+
 import com.team04.splitsmart.data.AuthRepository;
 import com.team04.splitsmart.data.FirebaseEmulators;
 import com.team04.splitsmart.viewmodel.AppContainer;
@@ -39,5 +41,12 @@ public class SplitSmartApp extends Application {
     /** The shared dependencies; {@code null} only when Firebase is not configured. */
     public AppContainer getContainer() {
         return container;
+    }
+
+    /** Lets screen tests run the real activities against in-memory repositories. */
+    @VisibleForTesting
+    public void setContainer(AppContainer testContainer) {
+        container = testContainer;
+        firebaseConfigured = testContainer != null;
     }
 }

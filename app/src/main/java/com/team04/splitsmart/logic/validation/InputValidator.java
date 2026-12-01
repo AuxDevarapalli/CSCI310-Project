@@ -2,6 +2,7 @@ package com.team04.splitsmart.logic.validation;
 
 import com.team04.splitsmart.model.Expense;
 import com.team04.splitsmart.model.Group;
+import com.team04.splitsmart.model.Reminder;
 import com.team04.splitsmart.model.Share;
 import com.team04.splitsmart.model.SplitMethod;
 
@@ -249,6 +250,29 @@ public class InputValidator {
             return ValidationResult.error(ValidationResult.FIELD_AMOUNT, receivedByUser
                     ? "Amount cannot be more than what they owe you (" + Money.format(owedCents) + ")"
                     : "Amount cannot be more than what you owe (" + Money.format(owedCents) + ")");
+        }
+        return ValidationResult.ok();
+    }
+
+    /**
+     * Project 2.5, in-app reminders: a member can only remind someone else in the group who
+     * currently owes them money ({@code owedCents} is that debt), and the optional message is
+     * limited to {@link Reminder#MAX_MESSAGE_LENGTH} characters.
+     */
+    public ValidationResult validateReminder(String senderId, String recipientId, long owedCents,
+                                             String message) {
+        if (recipientId == null || recipientId.isEmpty() || recipientId.equals(senderId)) {
+            return ValidationResult.error(ValidationResult.FIELD_RECEIVER,
+                    "Choose another member to remind");
+        }
+        if (owedCents <= 0) {
+            return ValidationResult.error(ValidationResult.FIELD_RECEIVER,
+                    "This member does not owe you any money, so there is nothing to "
+                            + "remind them about");
+        }
+        if (message != null && message.trim().length() > Reminder.MAX_MESSAGE_LENGTH) {
+            return ValidationResult.error(ValidationResult.FIELD_NOTE,
+                    "Message must be at most " + Reminder.MAX_MESSAGE_LENGTH + " characters");
         }
         return ValidationResult.ok();
     }

@@ -2,6 +2,7 @@ package com.team04.splitsmart.ui;
 
 import android.content.Context;
 import android.content.res.ColorStateList;
+import android.text.format.DateUtils;
 import android.view.View;
 import android.view.inputmethod.InputMethodManager;
 import android.widget.EditText;
@@ -93,6 +94,16 @@ public final class UiUtils {
 
     public static int color(Context context, @ColorRes int colorRes) {
         return ContextCompat.getColor(context, colorRes);
+    }
+
+    /** "just now", "5 min. ago", "Yesterday", or a date such as "Nov 28" for older times. */
+    public static CharSequence relativeTime(long millis) {
+        long now = System.currentTimeMillis();
+        if (Math.abs(now - millis) < DateUtils.MINUTE_IN_MILLIS) {
+            return "just now";
+        }
+        return DateUtils.getRelativeTimeSpanString(millis, now, DateUtils.MINUTE_IN_MILLIS,
+                DateUtils.FORMAT_ABBREV_RELATIVE);
     }
 
     // ---- Avatars and icons ----

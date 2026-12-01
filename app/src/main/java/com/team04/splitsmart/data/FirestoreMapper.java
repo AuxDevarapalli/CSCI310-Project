@@ -5,6 +5,8 @@ import com.google.firebase.firestore.DocumentSnapshot;
 import com.team04.splitsmart.model.Category;
 import com.team04.splitsmart.model.Expense;
 import com.team04.splitsmart.model.Group;
+import com.team04.splitsmart.model.Receipt;
+import com.team04.splitsmart.model.Reminder;
 import com.team04.splitsmart.model.Settlement;
 import com.team04.splitsmart.model.Share;
 import com.team04.splitsmart.model.SplitMethod;
@@ -27,6 +29,8 @@ final class FirestoreMapper {
     static final String USC_IDS = "uscIds";
     static final String GROUPS = "groups";
     static final String TRANSACTIONS = "transactions";
+    static final String REMINDERS = "reminders";
+    static final String RECEIPTS = "receipts";
 
     // users/{uid}
     static final String NAME = "name";
@@ -57,6 +61,19 @@ final class FirestoreMapper {
     static final String AMOUNT_CENTS = "amountCents";
     static final String PERCENT_BASIS_POINTS = "percentBasisPoints";
     static final String RECEIVER_ID = "receiverId";
+    // reminders/{reminderId} (Project 2.5)
+    static final String GROUP_ID = "groupId";
+    static final String GROUP_NAME = "groupName";
+    static final String SENDER_ID = "senderId";
+    static final String RECIPIENT_ID = "recipientId";
+    static final String MESSAGE = "message";
+    static final String READ = "read";
+    // groups/{groupId}/receipts/{receiptId} (Project 2.5)
+    static final String TRANSACTION_ID = "transactionId";
+    static final String UPLOADER_ID = "uploaderId";
+    static final String WIDTH = "width";
+    static final String HEIGHT = "height";
+    static final String IMAGE = "image";
 
     private FirestoreMapper() {
     }
@@ -180,6 +197,61 @@ final class FirestoreMapper {
                 SplitMethod.fromName(doc.getString(SPLIT_METHOD)), shares);
     }
 
+    // ---- Reminders (Project 2.5) ----
+
+    static Map<String, Object> reminderToMap(Reminder reminder) {
+        Map<String, Object> map = new HashMap<>();
+        map.put(GROUP_ID, reminder.getGroupId());
+        map.put(GROUP_NAME, reminder.getGroupName());
+        map.put(SENDER_ID, reminder.getSenderId());
+        map.put(RECIPIENT_ID, reminder.getRecipientId());
+        map.put(AMOUNT_CENTS, reminder.getAmountCents());
+        map.put(MESSAGE, reminder.getMessage());
+        map.put(CREATED_AT, reminder.getCreatedAt());
+        map.put(READ, reminder.isRead());
+        return map;
+    }
+
+    static Reminder toReminder(DocumentSnapshot doc) {
+        return toReminder(doc.getId(), doc.getData());
+    }
+
+    /** Builds a reminder from raw document data; missing fields get safe defaults. */
+    static Reminder toReminder(String id, Map<String, Object> data) {
+        Map<String, Object> d = data == null ? new HashMap<>() : data;
+        return new Reminder(id, asString(d.get(GROUP_ID)), asString(d.get(GROUP_NAME)),
+                asString(d.get(SENDER_ID)), asString(d.get(RECIPIENT_ID)),
+                asLong(d.get(AMOUNT_CENTS)), asString(d.get(MESSAGE)), asLong(d.get(CREATED_AT)),
+                Boolean.TRUE.equals(d.get(READ)));
+    }
+
+    // ---- Receipts (Project 2.5) ----
+
+    static Map<String, Object> receiptToMap(Receipt receipt) {
+        Map<String, Object> map = new HashMap<>();
+        map.put(TRANSACTION_ID, receipt.getTransactionId());
+        map.put(UPLOADER_ID, receipt.getUploaderId());
+        map.put(CREATED_AT, receipt.getCreatedAt());
+        map.put(WIDTH, (long) receipt.getWidth());
+        map.put(HEIGHT, (long) receipt.getHeight());
+        map.put(IMAGE, Blob.fromBytes(receipt.getImage()));
+        return map;
+    }
+
+    static Receipt toReceipt(DocumentSnapshot doc, String groupId) {
+        return toReceipt(doc.getId(), groupId, doc.getData());
+    }
+
+    /** Builds a receipt from raw document data; a missing image becomes an empty one. */
+    static Receipt toReceipt(String id, String groupId, Map<String, Object> data) {
+        Map<String, Object> d = data == null ? new HashMap<>() : data;
+        Object image = d.get(IMAGE);
+        return new Receipt(id, groupId, asString(d.get(TRANSACTION_ID)),
+                asString(d.get(UPLOADER_ID)), asLong(d.get(CREATED_AT)),
+                (int) asLong(d.get(WIDTH)), (int) asLong(d.get(HEIGHT)),
+                image instanceof Blob ? ((Blob) image).toBytes() : null);
+    }
+
     // ---- Helpers ----
 
     static long asLong(Object value) {
@@ -187,6 +259,10 @@ final class FirestoreMapper {
             return ((Number) value).longValue();
         }
         return 0;
+    }
+
+    static String asString(Object value) {
+        return value instanceof String ? (String) value : null;
     }
 
     static List<String> asStringList(Object value) {

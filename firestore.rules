@@ -14,6 +14,10 @@ rules_version = '2';
 //     transactions so that deleting a group removes everything in it, FR 1.7).
 //   * The USC email and USC ID can never change after registration (FR 1.3), and each
 //     USC ID can be claimed by only one account (FR 1.2).
+//   * Payment reminders (Project 2.5) go from a member to another member of the same group,
+//     can be read only by those two people, and only the recipient can mark them read/unread.
+//   * Receipt photos (Project 2.5) can be viewed by every member, attached only by the creator
+//     of the expense, and deleted by their uploader, the expense's creator or the group owner.
 service cloud.firestore {
   match /databases/{database}/documents {
 
@@ -108,6 +112,52 @@ service cloud.firestore {
         && validGroupPhoto();
       allow delete: if signedIn() && resource.data.ownerId == request.auth.uid;
 
+      // groups/{groupId}/receipts/{receiptId}: receipt photos (Project 2.5)
+      //   transactionId, uploaderId, createdAt, width, height, image (JPEG bytes)
+      match /receipts/{receiptId} {
+        function receiptGroup() {
+          return get(/databases/$(database)/documents/groups/$(groupId)).data;
+        }
+
+        function isReceiptMember() {
+          return signedIn() && request.auth.uid in receiptGroup().memberIds;
+        }
+
+        function expensePath(transactionId) {
+          return /databases/$(database)/documents/groups/$(groupId)/transactions/$(transactionId);
+        }
+
+        // Attached by the expense's creator (the only member who can create or edit it), as
+        // a bounded JPEG, to an expense that exists in this group.
+        function isValidReceipt(data) {
+          return data.keys().hasOnly(['transactionId', 'uploaderId', 'createdAt', 'width',
+                                      'height', 'image'])
+            && data.transactionId is string
+            && data.uploaderId == request.auth.uid
+            && data.createdAt is int
+            && data.width is int && data.width > 0
+            && data.height is int && data.height > 0
+            && data.image is bytes
+            && data.image.size() > 0
+            && data.image.size() <= 800000
+            && exists(expensePath(data.transactionId))
+            && get(expensePath(data.transactionId)).data.type == 'EXPENSE'
+            && get(expensePath(data.transactionId)).data.creatorId == request.auth.uid;
+        }
+
+        // Every member can view every receipt in the group (and query by expense).
+        allow read: if isReceiptMember();
+        allow create: if isReceiptMember() && isValidReceipt(request.resource.data);
+        // Receipts are replaced by deleting and adding, never edited.
+        allow update: if false;
+        allow delete: if isReceiptMember()
+          && (resource.data.uploaderId == request.auth.uid
+              || receiptGroup().ownerId == request.auth.uid
+              || (exists(expensePath(resource.data.transactionId))
+                  && get(expensePath(resource.data.transactionId)).data.creatorId
+                       == request.auth.uid));
+      }
+
       // groups/{groupId}/transactions/{transactionId}: expenses and settlements
       match /transactions/{transactionId} {
         function group() {
@@ -158,6 +208,52 @@ service cloud.firestore {
           && (resource.data.creatorId == request.auth.uid
               || group().ownerId == request.auth.uid);
       }
+    }
+
+    // reminders/{reminderId}: in-app payment reminders (Project 2.5)
+    //   groupId, groupName, senderId, recipientId, amountCents, message, createdAt, read
+    match /reminders/{reminderId} {
+      function reminderGroup(data) {
+        return get(/databases/$(database)/documents/groups/$(data.groupId)).data;
+      }
+
+      // Sent by the caller to another member of a group they both belong to, for a positive
+      // whole number of cents, with the group's real name, and unread. The app also checks that
+      // the recipient currently owes the sender money before it sends one.
+      function isValidReminder(data) {
+        return data.keys().hasOnly(['groupId', 'groupName', 'senderId', 'recipientId',
+                                    'amountCents', 'message', 'createdAt', 'read'])
+          && data.groupId is string
+          && data.senderId == request.auth.uid
+          && data.recipientId is string
+          && data.recipientId != request.auth.uid
+          && data.amountCents is int
+          && data.amountCents > 0
+          && data.amountCents <= 100000000
+          && data.message is string
+          && data.message.size() <= 200
+          && data.createdAt is int
+          && data.read == false
+          && exists(/databases/$(database)/documents/groups/$(data.groupId))
+          && request.auth.uid in reminderGroup(data).memberIds
+          && data.recipientId in reminderGroup(data).memberIds
+          && data.groupName == reminderGroup(data).name;
+      }
+
+      // Only the two people involved can see a reminder, so every query must filter on the
+      // recipient or the sender. It stays readable after the group is deleted.
+      allow read: if signedIn()
+        && (resource.data.recipientId == request.auth.uid
+            || resource.data.senderId == request.auth.uid);
+      allow create: if signedIn() && isValidReminder(request.resource.data);
+      // The recipient marks it read or unread; nothing else about a reminder can change.
+      allow update: if signedIn()
+        && resource.data.recipientId == request.auth.uid
+        && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['read'])
+        && request.resource.data.read is bool;
+      allow delete: if signedIn()
+        && (resource.data.recipientId == request.auth.uid
+            || resource.data.senderId == request.auth.uid);
     }
   }
 }

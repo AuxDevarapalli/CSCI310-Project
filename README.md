@@ -12,6 +12,57 @@ Project 2.2 design: MVVM over Firebase Authentication + Cloud Firestore.
 | Project 2.3 implementation document | [`docs/implementation-document/Team04_Project2.3_Implementation_Document.pdf`](docs/implementation-document/Team04_Project2.3_Implementation_Document.pdf) (the PDF submitted on Brightspace; its source and build script are in the same folder) |
 | Revised diagrams (PlantUML sources + images) | [`docs/implementation-document/diagrams/`](docs/implementation-document/diagrams/) |
 | Firestore security rules | [`firestore.rules`](firestore.rules) |
+| Project 2.5 sprint report (source and PDF) | [`docs/project-2.5/`](docs/project-2.5/) |
+| Project 2.5 demo video script | [`docs/project-2.5/demo-video-script.md`](docs/project-2.5/demo-video-script.md) |
+
+---
+
+## What's new since Project 2.4 (Project 2.5 sprint)
+
+For Project 2.5 every team adds at least one feature (Piazza @77). Our TA's reference features
+for Project A (Piazza @75) were **In-App Reminders** and **Receipt Management**. We built both,
+following each requirement in the post.
+
+### 1. In-app payment reminders
+
+| TA requirement | How SplitSmart does it |
+|---|---|
+| Send payment reminders to group members who owe you | **Balances** tab: a bell button appears next to every member who owes you money. It opens *"Remind Bob?"* with the amount and the group, plus an optional message (up to 200 characters). Members who owe you nothing can't be reminded. The row then shows *"Reminded 5 min. ago"*. |
+| View reminders you have received | Home screen: a **bell with a live unread count** opens the new **Reminders** screen, which lists every reminder you received, newest first. It updates live while open. |
+| Show the sender, amount and group | Each card shows *"Bob reminded you to pay them back"*, *Amount owed: $11.00*, *Group: Road Trip*, the message, and when it was sent. |
+| Mark reminders as read or unread | **Mark as read / Mark as unread** on every card, an **Unread** filter, **Mark all as read** in the toolbar, and unread cards are bold with a dot. Opening a reminder's actions also marks it read. |
+| Stored persistently | Cloud Firestore `reminders/{id}`, readable only by the sender and the recipient. |
+| Extras | **Settle up** on a reminder opens the settlement form with the sender already chosen. **Delete** removes it from your inbox. Reminders still make sense after the group is renamed or deleted, because the group's name is saved with each one. |
+
+### 2. Receipt management
+
+| TA requirement | How SplitSmart does it |
+|---|---|
+| Attach receipt images when creating or editing an expense | Expense form: **Add receipt photo** → *Take a photo* (camera) or *Choose from your photos*. Up to 5 per expense. Photos are scaled to about 1600 px and compressed to at most 800 KB, so they stay readable but fit in the database. |
+| View and delete uploaded receipts | **Expense details** shows the receipts as thumbnails. Tap one to view it full screen with pinch and double-tap zoom. **Delete** is in the viewer (for the person who attached it, the expense's creator and the group owner). The ✕ on the edit form removes one before saving. |
+| Group members can view receipts on shared expenses | Every member of the group sees and opens every receipt. The security rules enforce this on the server too. |
+| Stored persistently and linked to their expenses | Cloud Firestore `groups/{groupId}/receipts/{id}` holds the JPEG and the id of its expense. Deleting the expense or the group deletes its receipts too. |
+
+If uploading a receipt fails (for example, the connection drops), the expense is still saved, the
+form stays open and says so, and **Save** retries without creating a duplicate expense.
+
+### 3. Quality work in this sprint
+
+* **Lint:** `./gradlew lint` failed on `main` with an error (a raw byte-order mark in the CSV
+  export). It is fixed, and lint now passes with 0 errors.
+* **Tests:**
+  * 42 new JUnit tests (184 in total). They include, for the first time, ViewModel tests that run
+    the reminder and receipt flows against in-memory repositories.
+  * 16 new security-rule tests (47 in total).
+  * 7 new **screen tests** (Robolectric) that click through the real reminder and receipt screens
+    on the JVM and save screenshots (section 3).
+* **Demo data:** `npm run seed` now also creates two reminders for Alice (one unread) and a
+  receipt on "Pizza night" in Dinner Club.
+
+> ⚠️ **The Firestore rules changed.** Whoever owns the Firebase project must publish the new
+> [`firestore.rules`](firestore.rules) (console → Firestore → Rules → paste → Publish, or
+> `firebase deploy --only firestore:rules`). Until then the new features fail with "You don't
+> have permission to do that." The older features are unaffected.
 
 ---
 
@@ -59,10 +110,26 @@ single-field filter, and sorting happens in the app.
 ./gradlew test
 ```
 
-Runs the 142 JUnit tests for the business logic (money parsing/formatting, every split method
-and the FR 3.5 rounding rule, pairwise balances, validation, history filtering and
-case-sensitive search, monthly summaries, member-management helpers), including the
-Project 2.4 white-box tests. They need no Firebase.
+Runs the 184 JUnit tests. They cover:
+* the business logic: money parsing and formatting, every split method and the FR 3.5 rounding
+  rule, pairwise balances, validation, history filtering and case-sensitive search, monthly
+  summaries, and the member-management helpers;
+* the Project 2.4 white-box tests;
+* the Project 2.5 reminder and receipt logic and ViewModels, with in-memory repositories.
+
+They need no Firebase.
+
+### Project 2.5 screen tests (optional)
+
+```bash
+./gradlew testDebugUnitTest -Psplitsmart.screenTests
+```
+
+Runs 7 extra Robolectric tests with in-memory data, no emulator needed. They open the real
+balance page, home screen, reminders inbox, expense details, receipt viewer and expense form.
+They click through each flow, check the results, and save screenshots to
+`app/build/outputs/screens/`. The first run downloads an Android runtime (about 150 MB), which is
+why they are opt-in.
 
 ### Project 2.4 testing
 
@@ -113,10 +180,15 @@ Security-rule tests (optional, needs Node.js 20+ and Java 21; starts the Firesto
 cd firestore-tests && npm install && npm test
 ```
 
-29 tests check NFR 4 on the server side: members-only access, owner-only group changes,
+47 tests check NFR 4 on the server side: members-only access, owner-only group changes,
 creator-only edits, locked USC email/ID, unique USC IDs, valid document contents, settlements
 recorded by either the payer or the receiver (but never by a third member), and the
-leave / remove member / transfer ownership rules.
+leave / remove member / transfer ownership rules. They also cover the Project 2.5 additions:
+* **Reminders:** only between members of the same group; amount, message and group name checked;
+  visible only to the two people involved; only the recipient flips read/unread.
+* **Receipts:** every member can view them; only the expense's creator attaches them; size and
+  fields are checked; the uploader, the expense's creator or the owner can delete them, including
+  when the expense or group is deleted.
 
 ### Running the whole app against local Firebase emulators (optional)
 
@@ -187,6 +259,8 @@ Demo script. You can combine rows, and doing the required features before the ex
 | 14 | Live updates | With both devices on the same group, add an expense on device A: device B's History and Balances update **without** refreshing. Add someone to a group: it appears on their home screen immediately. |
 | 15 | Member management | As the owner, Members tab → ⋮ next to Carol → *Remove from group* while she still owes money → refused with the amount. As Bob (settled up), menu → *Leave group*. As the owner, ⋮ → *Make owner* on another member, then show the old owner now sees *Leave group* instead of Edit/Delete. Bob's old expenses still show his name. |
 | 16 | Extras | Home screen totals per group, "you lent / you borrowed" in history, Settle-up and Record-payment shortcuts on balances, Match case search, Share balances, month picker, dark mode. |
+| 17 | **2.5: Reminders** | As Alice: the home-screen bell shows **1**. Open it: Bob's unread reminder (Road Trip, $11.00, with a message) and David's read one. Mark as read / unread, try the Unread filter, then *Settle up* from Bob's reminder. Go to Dinner Club → Balances → the bell next to Bob ($10.00) → add a message → *Send reminder*. As Bob (second emulator): the bell shows **1** without refreshing, and the reminder shows Alice, $10.00 and Dinner Club. Carol, who owes Alice nothing in Road Trip, has no bell. |
+| 18 | **2.5: Receipts** | As Bob, open *Pizza night* in Dinner Club: the receipt is under **Receipts (1)**. Tap it, zoom in, and note that Bob has no delete button. As Alice: Edit → *Add receipt photo* → *Take a photo* (the emulator's camera works) → Save. The details now show 2 receipts. Open one → Delete. Deleting an expense removes its receipts too. |
 
 History also supports month filtering and CSV export. Summary includes an interactive six-month chart. Group owners can change the shared photo from **Edit group**.
 
@@ -216,16 +290,21 @@ Firestore layout (see `FirestoreMapper`):
 ```
 users/{uid}                         name, uscEmail, uscId, createdAt
 uscIds/{uscId}                      uid                       (reserves the USC ID, FR 1.2)
-groups/{groupId}                    name, description, ownerId, memberIds[], createdAt
+groups/{groupId}                    name, description, ownerId, memberIds[], createdAt, photo?
 groups/{groupId}/transactions/{id}  type, creatorId, date (YYYY-MM-DD), createdAt, updatedAt, note
     EXPENSE:    title, totalCents, category, payerId, splitMethod, shares[], participantIds[]
     SETTLEMENT: payerId, receiverId, amountCents
+groups/{groupId}/receipts/{id}      transactionId, uploaderId, createdAt, width, height, image (JPEG)   (2.5)
+reminders/{id}                      groupId, groupName, senderId, recipientId, amountCents,
+                                    message, createdAt, read                                        (2.5)
 ```
 
 ## 6. Ideas for improving it further
 
-* Notifications when you are added to a group or an expense involves you (R12 in the
-  implementation document analyses the design impact).
+* Push notifications (Firebase Cloud Messaging) for reminders and new expenses, so they arrive
+  while the app is closed. In-app reminders (Project 2.5) are the first step. Push needs a
+  Cloud Function, and therefore the paid Blaze plan.
+* Reading the total off a receipt photo (on-device text recognition) to fill in the amount.
 * Broader Espresso system tests for groups, expenses, and settlements, and ViewModel tests with fake repositories.
 * A charts library for the monthly summary (charts are optional and not graded).
 
@@ -239,6 +318,21 @@ groups/{groupId}/transactions/{id}  type, creatorId, date (YYYY-MM-DD), createdA
 * **SDK 36 not found** — *Tools → SDK Manager* → install Android 16 (API 36).
 
 ## 8. How this was verified
+
+### Project 2.5 additions
+
+* A full Gradle build, `./gradlew lint` (0 errors) and all 184 JUnit tests pass on Linux with the
+  real Android SDK 36 and libraries.
+* The 7 screen tests in section 3 click through the reminder and receipt screens and check their
+  text, buttons and saved data. They saved the screenshots in `docs/project-2.5/screens/`.
+* All 47 security-rule tests pass on the Firestore emulator.
+* `npm run seed:emulator` was run twice against the Auth and Firestore emulators with the new
+  rules. The second run also checks that old reminders and receipts are cleaned up.
+* **Still to do on a real device:** an end-to-end run of rows 17–18 of the demo script on an
+  Android emulator or phone, against the published rules. Two parts can't be checked on the JVM:
+  the camera app and live updates between two devices.
+
+### Project 2.3 and 2.4
 
 The app follows our 2.1 requirements and 2.2 design. It has been verified as follows:
 

@@ -56,6 +56,8 @@ android {
 
     testOptions {
         unitTests.isReturnDefaultValues = true
+        // Robolectric screen tests need the merged resources and manifest.
+        unitTests.isIncludeAndroidResources = true
     }
 }
 
@@ -75,8 +77,26 @@ dependencies {
     implementation(libs.firebase.firestore)
 
     testImplementation(libs.junit)
+    // Runs LiveData synchronously so ViewModels can be unit-tested with fake repositories.
+    // Only InstantTaskExecutorRule is used, which does not need Mockito.
+    testImplementation(libs.androidx.arch.core.testing) {
+        exclude(group = "org.mockito")
+    }
+    // Runs the real screens on the JVM (no emulator) against in-memory repositories.
+    testImplementation(libs.robolectric)
+    testImplementation(libs.androidx.test.core)
     androidTestImplementation(libs.androidx.junit)
     androidTestImplementation(libs.androidx.espresso.core)
+}
+
+// Screen tests (Robolectric) download an Android runtime the first time they run, so they are
+// opt-in:  ./gradlew testDebugUnitTest -Psplitsmart.screenTests
+// They click through the real screens with in-memory data and save screenshots to
+// app/build/outputs/screens/. Plain ./gradlew test runs everything else.
+tasks.withType<Test>().configureEach {
+    if (!project.hasProperty("splitsmart.screenTests")) {
+        exclude("**/*ScreensTest*")
+    }
 }
 
 // Local JVM coverage of business logic and models; Android/Firebase code is excluded.

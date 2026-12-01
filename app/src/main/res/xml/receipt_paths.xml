@@ -1,0 +1,8 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Where receipt photos taken with the camera are written before they are compressed and
+     stored with the expense (Project 2.5). Only the app's own cache folder is shared. -->
+<paths>
+    <cache-path
+        name="receipt_photos"
+        path="receipt_photos/" />
+</paths>
