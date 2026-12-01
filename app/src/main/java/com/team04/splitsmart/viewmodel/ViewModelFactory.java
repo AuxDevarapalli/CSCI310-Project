@@ -30,7 +30,8 @@ public class ViewModelFactory implements ViewModelProvider.Factory {
         }
         if (modelClass == GroupListViewModel.class) {
             return (T) new GroupListViewModel(c.getAuthRepository(), c.getGroupRepository(),
-                    c.getTransactionRepository(), c.getBalanceCalculator());
+                    c.getTransactionRepository(), c.getReminderRepository(),
+                    c.getBalanceCalculator());
         }
         if (modelClass == GroupViewModel.class) {
             return (T) new GroupViewModel(c.getAuthRepository(), c.getGroupRepository(),
@@ -54,7 +55,8 @@ public class ViewModelFactory implements ViewModelProvider.Factory {
         if (modelClass == BalanceViewModel.class) {
             return (T) new BalanceViewModel(c.getAuthRepository(), c.getGroupRepository(),
                     c.getUserRepository(), c.getTransactionRepository(),
-                    c.getBalanceCalculator());
+                    c.getReminderRepository(), c.getBalanceCalculator(), c.getValidator(),
+                    c.getDateProvider());
         }
         if (modelClass == HistoryViewModel.class) {
             return (T) new HistoryViewModel(c.getAuthRepository(), c.getGroupRepository(),
@@ -63,6 +65,10 @@ public class ViewModelFactory implements ViewModelProvider.Factory {
         if (modelClass == SummaryViewModel.class) {
             return (T) new SummaryViewModel(c.getAuthRepository(), c.getTransactionRepository(),
                     c.getSummaryCalculator(), c.getDateProvider());
+        }
+        if (modelClass == RemindersViewModel.class) {
+            return (T) new RemindersViewModel(c.getAuthRepository(), c.getUserRepository(),
+                    c.getReminderRepository());
         }
         throw new IllegalArgumentException("Unknown ViewModel class: " + modelClass.getName());
     }

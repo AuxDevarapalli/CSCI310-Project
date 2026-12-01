@@ -6,10 +6,13 @@ import androidx.lifecycle.MutableLiveData;
 import com.team04.splitsmart.data.AuthRepository;
 import com.team04.splitsmart.data.DataCallback;
 import com.team04.splitsmart.data.GroupRepository;
+import com.team04.splitsmart.data.ReminderRepository;
 import com.team04.splitsmart.data.Subscription;
 import com.team04.splitsmart.data.TransactionRepository;
 import com.team04.splitsmart.logic.balance.BalanceCalculator;
+import com.team04.splitsmart.logic.reminder.ReminderInbox;
 import com.team04.splitsmart.model.Group;
+import com.team04.splitsmart.model.Reminder;
 import com.team04.splitsmart.model.Transaction;
 
 import java.util.ArrayList;
@@ -17,26 +20,32 @@ import java.util.List;
 
 /**
  * The home screen: every group the user belongs to (FR 1.4, FR 1.6). As an extra, each row
- * also shows what the user owes or is owed in that group, plus overall totals.
+ * also shows what the user owes or is owed in that group, plus overall totals. Project 2.5 adds
+ * the number of unread payment reminders, which updates live.
  */
 public class GroupListViewModel extends BaseViewModel {
     private final AuthRepository authRepository;
     private final GroupRepository groupRepository;
     private final TransactionRepository transactionRepository;
+    private final ReminderRepository reminderRepository;
     private final BalanceCalculator balanceCalculator;
 
     private final MutableLiveData<List<GroupListItem>> groups = new MutableLiveData<>();
     private final MutableLiveData<String> loadError = new MutableLiveData<>();
+    private final MutableLiveData<Integer> unreadReminders = new MutableLiveData<>(0);
     /** Increases on every reload so answers to an older reload are ignored. */
     private int generation;
     private Subscription groupsSubscription;
+    private Subscription remindersSubscription;
 
     public GroupListViewModel(AuthRepository authRepository, GroupRepository groupRepository,
                               TransactionRepository transactionRepository,
+                              ReminderRepository reminderRepository,
                               BalanceCalculator balanceCalculator) {
         this.authRepository = authRepository;
         this.groupRepository = groupRepository;
         this.transactionRepository = transactionRepository;
+        this.reminderRepository = reminderRepository;
         this.balanceCalculator = balanceCalculator;
     }
 
@@ -53,6 +62,11 @@ public class GroupListViewModel extends BaseViewModel {
         return authRepository.getCurrentUserId();
     }
 
+    /** Unread payment reminders, shown as a badge on the reminders button (Project 2.5). */
+    public LiveData<Integer> getUnreadReminders() {
+        return unreadReminders;
+    }
+
     /**
      * Reloads the list whenever the user is added to or removed from a group, or a group is
      * renamed or deleted, on any phone.
@@ -62,6 +76,20 @@ public class GroupListViewModel extends BaseViewModel {
         if (groupsSubscription == null && uid != null) {
             groupsSubscription = groupRepository.observeGroupsForUser(uid, this::loadGroups);
         }
+        if (remindersSubscription == null && uid != null) {
+            remindersSubscription = reminderRepository.observeReceivedReminders(uid,
+                    new DataCallback<List<Reminder>>() {
+                        @Override
+                        public void onSuccess(List<Reminder> received) {
+                            unreadReminders.setValue(ReminderInbox.unreadCount(received));
+                        }
+
+                        @Override
+                        public void onFailure(Exception e) {
+                            // The badge keeps its last value; the groups are unaffected.
+                        }
+                    });
+        }
     }
 
     @Override
@@ -69,6 +97,10 @@ public class GroupListViewModel extends BaseViewModel {
         if (groupsSubscription != null) {
             groupsSubscription.remove();
             groupsSubscription = null;
+        }
+        if (remindersSubscription != null) {
+            remindersSubscription.remove();
+            remindersSubscription = null;
         }
     }
 

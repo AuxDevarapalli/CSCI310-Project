@@ -2,6 +2,7 @@ package com.team04.splitsmart.viewmodel;
 
 import com.team04.splitsmart.data.AuthRepository;
 import com.team04.splitsmart.data.GroupRepository;
+import com.team04.splitsmart.data.ReminderRepository;
 import com.team04.splitsmart.data.TransactionRepository;
 import com.team04.splitsmart.data.UserRepository;
 import com.team04.splitsmart.logic.balance.BalanceCalculator;
@@ -20,6 +21,7 @@ public class AppContainer {
     private final UserRepository userRepository;
     private final GroupRepository groupRepository;
     private final TransactionRepository transactionRepository;
+    private final ReminderRepository reminderRepository;
     private final DateProvider dateProvider;
     private final InputValidator validator = new InputValidator();
     private final SplitCalculator splitCalculator = new SplitCalculator();
@@ -29,18 +31,21 @@ public class AppContainer {
 
     public AppContainer(AuthRepository authRepository, UserRepository userRepository,
                         GroupRepository groupRepository,
-                        TransactionRepository transactionRepository, DateProvider dateProvider) {
+                        TransactionRepository transactionRepository,
+                        ReminderRepository reminderRepository, DateProvider dateProvider) {
         this.authRepository = authRepository;
         this.userRepository = userRepository;
         this.groupRepository = groupRepository;
         this.transactionRepository = transactionRepository;
+        this.reminderRepository = reminderRepository;
         this.dateProvider = dateProvider;
     }
 
     /** Production wiring: Firebase-backed repositories and the device clock. */
     public static AppContainer createDefault() {
         return new AppContainer(AuthRepository.create(), UserRepository.create(),
-                GroupRepository.create(), TransactionRepository.create(), new DateProvider());
+                GroupRepository.create(), TransactionRepository.create(),
+                ReminderRepository.create(), new DateProvider());
     }
 
     public AuthRepository getAuthRepository() {
@@ -57,6 +62,10 @@ public class AppContainer {
 
     public TransactionRepository getTransactionRepository() {
         return transactionRepository;
+    }
+
+    public ReminderRepository getReminderRepository() {
+        return reminderRepository;
     }
 
     public DateProvider getDateProvider() {

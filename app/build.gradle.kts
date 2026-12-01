@@ -75,6 +75,11 @@ dependencies {
     implementation(libs.firebase.firestore)
 
     testImplementation(libs.junit)
+    // Runs LiveData synchronously so ViewModels can be unit-tested with fake repositories.
+    // Only InstantTaskExecutorRule is used, which does not need Mockito.
+    testImplementation(libs.androidx.arch.core.testing) {
+        exclude(group = "org.mockito")
+    }
     androidTestImplementation(libs.androidx.junit)
     androidTestImplementation(libs.androidx.espresso.core)
 }

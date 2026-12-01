@@ -18,7 +18,8 @@ import java.util.List;
 
 /**
  * Home screen: every group the user belongs to (FR 1.4, FR 1.6), plus how much the user owes
- * or is owed in each one. Reloads whenever it is shown so new groups appear (NFR 3).
+ * or is owed in each one. Reloads whenever it is shown so new groups appear (NFR 3). The bell
+ * opens the payment reminders inbox and shows how many reminders are unread (Project 2.5).
  */
 public class GroupListActivity extends BaseActivity {
     private GroupListViewModel viewModel;
@@ -45,6 +46,10 @@ public class GroupListActivity extends BaseActivity {
 
         findViewById(R.id.action_profile).setOnClickListener(v ->
                 startActivity(new Intent(this, ProfileActivity.class)));
+        View remindersButton = findViewById(R.id.action_reminders);
+        remindersButton.setOnClickListener(v ->
+                startActivity(new Intent(this, RemindersActivity.class)));
+        TextView remindersBadge = findViewById(R.id.reminders_badge);
         balanceStatus = findViewById(R.id.home_balance_status);
         refreshLayout = findViewById(R.id.groups_refresh);
         emptyView = findViewById(R.id.groups_empty);
@@ -73,6 +78,14 @@ public class GroupListActivity extends BaseActivity {
             if (error != null && adapter.getItemCount() > 0) {
                 showMessage(error);
             }
+        });
+        viewModel.getUnreadReminders().observe(this, count -> {
+            int unread = count == null ? 0 : count;
+            UiUtils.setVisible(remindersBadge, unread > 0);
+            remindersBadge.setText(unread > 99 ? "99+" : String.valueOf(unread));
+            remindersButton.setContentDescription(unread > 0
+                    ? getResources().getQuantityString(R.plurals.reminders_unread, unread, unread)
+                    : getString(R.string.title_reminders));
         });
         observeMessages(viewModel);
         viewModel.startLiveUpdates();

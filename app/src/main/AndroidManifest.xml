@@ -42,5 +42,6 @@
             android:name=".ui.SettlementFormActivity"
             android:windowSoftInputMode="adjustResize" />
         <activity android:name=".ui.TransactionDetailActivity" />
+        <activity android:name=".ui.RemindersActivity" />
     </application>
 </manifest>

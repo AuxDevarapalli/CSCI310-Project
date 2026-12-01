@@ -5,6 +5,7 @@ import android.os.Bundle;
 import android.view.LayoutInflater;
 import android.view.View;
 import android.view.ViewGroup;
+import android.widget.EditText;
 import android.widget.LinearLayout;
 import android.widget.TextView;
 
@@ -12,6 +13,7 @@ import androidx.annotation.NonNull;
 import androidx.annotation.Nullable;
 import androidx.swiperefreshlayout.widget.SwipeRefreshLayout;
 
+import com.google.android.material.dialog.MaterialAlertDialogBuilder;
 import com.team04.splitsmart.R;
 import com.team04.splitsmart.logic.balance.BalanceSummary;
 import com.team04.splitsmart.logic.balance.PairBalance;
@@ -19,10 +21,13 @@ import com.team04.splitsmart.logic.validation.Money;
 import com.team04.splitsmart.model.Group;
 import com.team04.splitsmart.viewmodel.BalanceViewModel;
 
+import java.util.Map;
+
 /**
  * The balance page (FR 4.1 to FR 4.5, design Figure 5): total to pay, total to receive, and the
  * individual balance with each member. Settlement records are not listed here; they appear in
- * the history. Reloads every time it is shown.
+ * the history. Reloads every time it is shown. Project 2.5: a bell button next to each member
+ * who owes the user money sends them an in-app payment reminder.
  */
 public class BalanceFragment extends BaseFragment implements Refreshable {
     private static final String ARG_GROUP_ID = "groupId";
@@ -73,6 +78,14 @@ public class BalanceFragment extends BaseFragment implements Refreshable {
         view.findViewById(R.id.balance_share).setOnClickListener(v -> shareBalances());
 
         viewModel.getSummary().observe(getViewLifecycleOwner(), this::render);
+        viewModel.getLastReminded().observe(getViewLifecycleOwner(),
+                reminded -> render(viewModel.getSummary().getValue()));
+        viewModel.getReminderSent().observe(getViewLifecycleOwner(), event -> {
+            String name = event.getContentIfNotHandled();
+            if (name != null) {
+                UiUtils.showSnackbar(getView(), getString(R.string.reminder_sent, name));
+            }
+        });
         viewModel.getLoading().observe(getViewLifecycleOwner(),
                 loading -> refreshLayout.setRefreshing(Boolean.TRUE.equals(loading)));
         viewModel.getLoadError().observe(getViewLifecycleOwner(), error -> {
@@ -117,6 +130,8 @@ public class BalanceFragment extends BaseFragment implements Refreshable {
         TextView name = row.findViewById(R.id.balance_name);
         TextView status = row.findViewById(R.id.balance_status);
         TextView settleButton = row.findViewById(R.id.balance_settle_button);
+        View remindButton = row.findViewById(R.id.balance_remind_button);
+        TextView remindedNote = row.findViewById(R.id.balance_reminded);
 
         UiUtils.bindAvatar(avatar, pair.getOtherUser());
         name.setText(pair.getOtherUser().getName());
@@ -132,6 +147,15 @@ public class BalanceFragment extends BaseFragment implements Refreshable {
         status.setTextColor(UiUtils.color(requireContext(), color));
         // Extra: shortcut that opens the settlement form for this member, from either side.
         UiUtils.setVisible(settleButton, pair.currentUserOwes() || pair.owesCurrentUser());
+        // Project 2.5: only members who owe the user can be reminded.
+        UiUtils.setVisible(remindButton, pair.owesCurrentUser());
+        remindButton.setOnClickListener(v -> showReminderDialog(pair));
+        Long remindedAt = lastRemindedAt(pair.getOtherUserId());
+        UiUtils.setVisible(remindedNote, pair.owesCurrentUser() && remindedAt != null);
+        if (remindedAt != null) {
+            remindedNote.setText(getString(R.string.balance_reminded_at,
+                    UiUtils.relativeTime(remindedAt)));
+        }
         if (pair.owesCurrentUser()) {
             settleButton.setText(R.string.action_record_payment);
             settleButton.setOnClickListener(v -> startActivity(
@@ -143,6 +167,38 @@ public class BalanceFragment extends BaseFragment implements Refreshable {
                     SettlementFormActivity.newCreateIntent(requireContext(), groupId,
                             pair.getOtherUserId())));
         }
+    }
+
+    @Nullable
+    private Long lastRemindedAt(String uid) {
+        Map<String, Long> reminded = viewModel.getLastReminded().getValue();
+        return reminded == null ? null : reminded.get(uid);
+    }
+
+    /** Project 2.5: asks for an optional message, then sends the reminder. */
+    private void showReminderDialog(PairBalance pair) {
+        Group group = viewModel.getGroup().getValue();
+        String name = pair.getOtherUser().getName();
+        View body = LayoutInflater.from(requireContext())
+                .inflate(R.layout.dialog_send_reminder, null, false);
+        TextView summaryText = body.findViewById(R.id.reminder_dialog_summary);
+        TextView lastSent = body.findViewById(R.id.reminder_dialog_last_sent);
+        EditText message = body.findViewById(R.id.reminder_dialog_message);
+        summaryText.setText(getString(R.string.reminder_dialog_summary, name,
+                Money.format(pair.getAbsoluteCents()), group == null ? "" : group.getName()));
+        Long remindedAt = lastRemindedAt(pair.getOtherUserId());
+        UiUtils.setVisible(lastSent, remindedAt != null);
+        if (remindedAt != null) {
+            lastSent.setText(getString(R.string.reminder_dialog_last_sent, name,
+                    UiUtils.relativeTime(remindedAt)));
+        }
+        new MaterialAlertDialogBuilder(requireContext())
+                .setTitle(getString(R.string.reminder_dialog_title, name))
+                .setView(body)
+                .setNegativeButton(R.string.action_cancel, null)
+                .setPositiveButton(R.string.action_send_reminder, (dialog, which) ->
+                        viewModel.sendReminder(pair.getOtherUserId(), UiUtils.textOf(message)))
+                .show();
     }
 
     /** "Bob owes you $10.00", "You owe David $4.00" or "You and Erin are settled up". */

@@ -347,7 +347,7 @@ public class HistoryFragment extends BaseFragment implements Refreshable {
                 return false;
             }
             // UTF-8 signature helps spreadsheet applications recognize non-ASCII names.
-            output.write("﻿".getBytes(StandardCharsets.UTF_8));
+            output.write("\uFEFF".getBytes(StandardCharsets.UTF_8));
             output.write(csv.getBytes(StandardCharsets.UTF_8));
             return true;
         } catch (IOException | SecurityException e) {
