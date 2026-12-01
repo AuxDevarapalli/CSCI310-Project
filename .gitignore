@@ -38,3 +38,6 @@ ui-debug.log
 
 # NOTE: app/google-services.json is intentionally NOT ignored so the whole team shares one
 # Firebase project. Keep this repository private (see README).
+
+# Project 2.5 sprint report: HTML is an intermediate build file
+docs/project-2.5/sprint-report.html
