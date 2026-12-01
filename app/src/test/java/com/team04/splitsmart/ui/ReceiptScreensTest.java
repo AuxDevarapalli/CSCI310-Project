@@ -113,7 +113,7 @@ public class ReceiptScreensTest {
     }
 
     private Receipt receipt(String id, long createdAt) {
-        byte[] jpeg = fakeReceiptJpeg("TONY'S PIZZA", "42.25");
+        byte[] jpeg = fakeReceiptJpeg("TROJAN SLICE", "42.25");
         return new Receipt(id, GROUP, "e1", "alice", createdAt, 600, 900, jpeg);
     }
 
