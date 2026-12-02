@@ -9,7 +9,8 @@ Chromium (found automatically; set CHROME=/path/to/chrome to choose one).
 
 While the report still contains {{TODO: ...}} placeholders, they are highlighted and every
 page says DRAFT, so an unfinished report is never mistaken for the final one. The burn-down
-chart is drawn from the "Remaining work after this scrum: N hours" line of each daily scrum.
+chart is drawn from the "Remaining work after this scrum: N hours" line of each daily scrum,
+plus the "Remaining work at the sprint review: N hours" line, if there is one.
 """
 import html
 import os
@@ -31,6 +32,7 @@ PDF_OUT = Path(sys.argv[1]).resolve() if len(sys.argv) > 1 else HERE / "Team04_P
 TODO = re.compile(r"\{\{\s*TODO\s*:?\s*(.*?)\}\}", re.S)
 PLANNED_HOURS_ROW = re.compile(r"\|\s*\*\*Total\*\*\s*\|\s*\*\*([\d.]+)\*\*")
 REMAINING = re.compile(r"\*\*Remaining work after this scrum:\*\*\s*([^\n]*)")
+REVIEW_REMAINING = re.compile(r"\*\*Remaining work at the sprint review:\*\*\s*([^\n]*)")
 
 CSS = """
 @page {
@@ -71,6 +73,7 @@ tr { break-inside: avoid; }
 .burndown { width: 100%%; max-width: 6.3in; display: block; margin: 4pt auto 10pt; }
 .shots { display: grid; grid-template-columns: repeat(3, 1fr); gap: 10pt; }
 .shots figure { margin: 0; break-inside: avoid; text-align: center; }
+.scrum { break-inside: avoid; }
 .shots img { width: 100%%; border: 0.75pt solid #999; border-radius: 4pt; }
 .shots figcaption { font-size: 8.5pt; line-height: 1.25; margin-top: 3pt; }
 """
@@ -98,7 +101,7 @@ def hours(text):
     return float(match.group(1)) if match and not TODO.search(text) else None
 
 
-def burndown_svg(planned, remaining):
+def burndown_svg(planned, remaining, labels=None):
     """An SVG line chart: ideal burn-down (dashed) and the remaining work after each scrum."""
     if planned is None or not remaining or all(r is None for r in remaining):
         return ('<p><span class="todo">TODO: the chart appears once each daily scrum has its '
@@ -125,7 +128,7 @@ def burndown_svg(planned, remaining):
         parts.append(f'<text x="{left - 6}" y="{y(value) + 4:.1f}" text-anchor="end" fill="#444">'
                      f'{value:g}</text>')
     for i in range(count + 1):
-        label = "Plan" if i == 0 else f"Scrum {i}"
+        label = "Plan" if i == 0 else (labels[i - 1] if labels else f"Scrum {i}")
         parts.append(f'<text x="{x(i):.1f}" y="{height - bottom + 18}" text-anchor="middle" '
                      f'fill="#444">{label}</text>')
     parts.append(f'<text x="16" y="{(top + height - bottom) / 2:.0f}" fill="#444" '
@@ -157,6 +160,11 @@ def main():
     planned_match = PLANNED_HOURS_ROW.search(text)
     planned = float(planned_match.group(1)) if planned_match else None
     remaining = [hours(value) for value in REMAINING.findall(text)]
+    labels = [f"Scrum {i + 1}" for i in range(len(remaining))]
+    review = REVIEW_REMAINING.search(text)
+    if review and hours(review.group(1)) is not None:
+        remaining.append(hours(review.group(1)))
+        labels.append("Review")
 
     todos = []
 
@@ -168,7 +176,7 @@ def main():
     text = TODO.sub(mark, text)
     body = markdown.markdown(text, extensions=["tables", "md_in_html", "attr_list", "sane_lists"],
                              output_format="html5")
-    body = body.replace("<!-- BURNDOWN -->", burndown_svg(planned, remaining))
+    body = body.replace("<!-- BURNDOWN -->", burndown_svg(planned, remaining, labels))
     draft = bool(todos)
     banner = ""
     if draft:
