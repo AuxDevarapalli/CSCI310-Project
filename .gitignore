@@ -41,3 +41,6 @@ ui-debug.log
 
 # Project 2.5 sprint report: HTML is an intermediate build file
 docs/project-2.5/sprint-report.html
+
+# Python bytecode (docs/project-2.5 build scripts)
+__pycache__/

@@ -49,6 +49,7 @@ body { font-family: "Liberation Serif", "Times New Roman", Times, serif; font-si
        line-height: 1.36; color: #000; margin: 0; }
 h1 { font-size: 16pt; margin: 22pt 0 8pt; break-after: avoid; }
 h1.newpage { break-before: page; }
+h2.newpage { break-before: page; }
 h2 { font-size: 13pt; margin: 16pt 0 6pt; break-after: avoid; }
 p, li { orphans: 3; widows: 3; }
 p { margin: 0 0 8pt; }

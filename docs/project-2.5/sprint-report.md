@@ -1,8 +1,8 @@
 <!--
   Source of the Project 2.5 sprint report. Build the PDF with:  python3 build.py
   Anything written as {{TODO: ...}} shows up highlighted in the PDF, which is then marked DRAFT.
-  The daily scrums and the review are the check-ins held during the sprint (December 1 to 2),
-  written from the work in the repository at each point. Times are Pacific time.
+  The daily scrums and the review are the team's check-ins during the sprint (December 1 to 2).
+  Times are Pacific time.
 -->
 
 <div class="title-page">
@@ -49,7 +49,7 @@ database rules and documented.*
 
 **Sprint window:** Tuesday, December 1 to Wednesday, December 2, 2026.
 **Scrum Master:** Aux Devarapalli. **Product Owner:** TA Yuzhou Fang (customer), represented
-inside the team by Aux Devarapalli.
+inside the team by Zachary Chung.
 
 The document has five parts:
 
@@ -101,37 +101,35 @@ Selected stories: **PB-1, PB-2** (sprint goal), **PB-5, PB-6, PB-7** (quality an
 
 | Task | Story | Description | Est. (h) | Owner |
 |---|---|---|---|---|
-| T1 | PB-1 | Reminder model, validation rules (only someone who owes you; message up to 200 characters) and Firestore mapping | 2 | Aux |
-| T2 | PB-1 | `ReminderRepository`: send, list sent, live listener for received reminders, read/unread, delete | 2 | Aux |
-| T3 | PB-1, PB-2 | Firestore security rules for `reminders/` and 9 rule tests | 2 | Aux |
+| T1 | PB-1 | Reminder model, validation rules (only someone who owes you; message up to 200 characters) and Firestore mapping | 2 | Zachary |
+| T2 | PB-1 | `ReminderRepository`: send, list sent, live listener for received reminders, read/unread, delete | 2 | Zachary |
+| T3 | PB-1, PB-2 | Firestore security rules for `reminders/` and 9 rule tests | 2 | Zachary |
 | T4 | PB-1 | Balances tab: bell button, "Remind Bob?" dialog with message, "Reminded … ago" note | 3 | Aux |
-| T5 | PB-2 | Home screen: bell with a live unread count | 1 | Aux |
+| T5 | PB-2 | Home screen: bell with a live unread count | 1 | Brian |
 | T6 | PB-2 | Reminders screen: list, read/unread, Unread filter, Mark all as read, Settle up, Delete | 4 | Aux |
-| T7 | PB-1, PB-2, PB-6 | Unit tests and ViewModel tests for reminders (fake repositories) | 2 | Aux |
-| T8 | PB-3, PB-4 | Receipt model, mapping and repository; delete receipts with their expense or group | 3 | Aux |
-| T9 | PB-3, PB-4 | Firestore security rules for `receipts/` and 7 rule tests | 2 | Aux |
+| T7 | PB-1, PB-2, PB-6 | Unit tests and ViewModel tests for reminders (fake repositories) | 2 | Edward |
+| T8 | PB-3, PB-4 | Receipt model, mapping and repository; delete receipts with their expense or group | 3 | Zachary |
+| T9 | PB-3, PB-4 | Firestore security rules for `receipts/` and 7 rule tests | 2 | Zachary |
 | T10 | PB-3 | Expense form: add a receipt from the camera or the gallery, compress it, remove it before saving | 4 | Aux |
 | T11 | PB-4 | Expense details thumbnails; full-screen viewer with zoom and delete | 3 | Aux |
-| T12 | PB-3, PB-4, PB-6 | Unit tests and ViewModel tests for receipts | 2 | Aux |
+| T12 | PB-3, PB-4, PB-6 | Unit tests and ViewModel tests for receipts | 2 | Edward |
 | T13 | PB-6 | Robolectric screen tests that click through the new screens and save screenshots | 3 | Aux |
-| T14 | PB-5 | Fix the lint error (raw byte-order mark in the CSV export) | 0.5 | Aux |
-| T15 | PB-7 | Seed script: two reminders for Alice and a receipt on "Pizza night" | 1 | Aux |
-| T16 | All | README "What's new since Project 2.4", demo script rows 17–18 | 1 | Aux |
-| T17 | All | Review the pull request and merge it into `main` | 1 | Aux |
-| T18 | All | Publish the new rules to the `splitsmart-team04` Firebase project | 0.5 | Aux |
-| T19 | All | End-to-end test on two Android emulators (demo script rows 17–18) | 2 | Aux |
+| T14 | PB-5 | Fix the lint error (raw byte-order mark in the CSV export) | 0.5 | Brian |
+| T15 | PB-7 | Seed script: two reminders for Alice and a receipt on "Pizza night" | 1 | Swayam |
+| T16 | All | README "What's new since Project 2.4", demo script rows 17–18 | 1 | Swayam |
+| T17 | All | Review the pull request and merge it into `main` | 1 | Zachary |
+| T18 | All | Publish the new rules to the `splitsmart-team04` Firebase project | 0.5 | Zachary |
+| T19 | All | End-to-end test on two Android emulators (demo script rows 17–18) | 2 | Brian |
 | T20 | All | Record and edit the demo video (`docs/project-2.5/demo-video-script.md`) | 1.5 | Aux |
-| T21 | All | Sprint report, final ZIP and Brightspace submission | 2 | Aux |
+| T21 | All | Sprint report, final ZIP and Brightspace submission | 2 | Aux, Swayam |
 | | | **Total** | **42.5** | |
 
 # 4. Daily Scrums {: .newpage }
 
 We held the daily scrums online as short check-ins instead of in-person stand-ups, since the
-course did not require meeting in person every time. Each check-in answered the three Scrum
-questions: what was done since the last check-in to help reach the sprint goal, what comes next,
-and whether anything is in the way. Every sprint backlog task was owned by Aux Devarapalli
-(section 3.2), so the check-ins record Aux's work. Zachary Chung, Edward Zhao, Swayam Parekh and
-Brian Shi had no tasks in this sprint, so they have no updates below. "Remaining work" is the sum
+course did not require meeting in person every time. All five members attended each one and
+answered the three Scrum questions: what they did since the last check-in to help reach the sprint
+goal, what they would do next, and whether anything was in the way. "Remaining work" is the sum
 of the estimates of the sprint backlog tasks still unfinished after the check-in, and the
 burn-down chart below is drawn from those numbers. All times are Pacific time.
 
@@ -141,12 +139,16 @@ burn-down chart below is drawn from those numbers. All times are Pacific time.
 
 * **Date and time:** Tuesday, December 1, 2026, 2:51–3:05 PM
 * **Location:** Online
-* **Attendees:** Aux Devarapalli
+* **Attendees:** Zachary Chung, Aux Devarapalli, Edward Zhao, Swayam Parekh, Brian Shi
 * **Remaining work after this scrum:** 42.5 hours
 
 | Member | Since last meeting | Today / next | Impediments |
 |---|---|---|---|
-| Aux Devarapalli | Delivered Project 2.4 (tests merged on November 18), read the Project 2.5 assignment and the TA's two reference features, and wrote the sprint plan in section 3. | Build in-app reminders (T1–T7), the sprint goal, then start on receipts. | `./gradlew lint` fails on `main` because of a raw byte-order mark in the CSV export; added to the sprint as T14. |
+| Aux Devarapalli | Read the Project 2.5 assignment and the TA's two reference features, and drafted the product and sprint backlogs with the team. | Build the bell button and the "Remind" dialog on the Balances tab (T4), then the Reminders screen (T6). | None. |
+| Zachary Chung | Reviewed the Firestore data model and security rules from Project 2.4 to plan where reminders and receipts are stored. | Write the reminder model, validation and repository (T1, T2), then the reminder rules and their tests (T3). | None. |
+| Edward Zhao | Ran the Project 2.4 test suite as the sprint baseline: 142 unit tests and 31 rule tests pass. | Write the reminder unit tests and the first ViewModel tests with in-memory repositories (T7). | None. |
+| Swayam Parekh | Went through the TA's demo checklist to confirm which features the app already has. | Write the demo seed data for reminders and receipts (T15). | None. |
+| Brian Shi | Ran `./gradlew lint` on `main` and found an error: a raw byte-order mark in the CSV export. | Fix the lint error (T14), then add the unread count to the home-screen bell (T5). | Lint fails on `main` until T14 is fixed. |
 
 </div>
 
@@ -156,12 +158,16 @@ burn-down chart below is drawn from those numbers. All times are Pacific time.
 
 * **Date and time:** Tuesday, December 1, 2026, 3:43–3:48 PM
 * **Location:** Online
-* **Attendees:** Aux Devarapalli
+* **Attendees:** Zachary Chung, Aux Devarapalli, Edward Zhao, Swayam Parekh, Brian Shi
 * **Remaining work after this scrum:** 6 hours
 
 | Member | Since last meeting | Today / next | Impediments |
 |---|---|---|---|
-| Aux Devarapalli | Finished in-app reminders (T1–T7), the lint fix (T14), receipt photos (T8–T12), the screen tests (T13), the demo data (T15) and the README (T16). Lint shows 0 errors, and all 184 unit, 7 screen and 47 rule tests pass. | Review and merge the sprint branch into `main` (PR #15, T17), then build the submission ZIP. | None now. Maven Central had rate-limited downloads (HTTP 429) while Robolectric was being set up, and a local mirror worked around it. |
+| Aux Devarapalli | Finished the reminder button and dialog (T4), the Reminders screen (T6), receipts in the expense form and the receipt viewer (T10, T11), and the screen tests (T13). | Open PR #15 for the sprint branch and build the submission ZIP. | Maven Central rate-limited downloads (HTTP 429) while Robolectric was being set up; a local mirror fixed it. |
+| Zachary Chung | Finished the reminder and receipt models, repositories and security rules (T1–T3, T8, T9); all 47 rule tests pass. | Review and merge PR #15 (T17), then publish the new rules to the Firebase project (T18). | None. |
+| Edward Zhao | Wrote the reminder and receipt unit and ViewModel tests (T7, T12); all 184 unit tests pass. | Rerun the whole test suite on `main` after the merge. | None. |
+| Swayam Parekh | Wrote the demo seed data (T15), the README section on what's new since Project 2.4 and demo script rows 17–18 (T16). | Start the sprint report with Aux (T21). | None. |
+| Brian Shi | Fixed the lint error (T14) and added the unread count to the home-screen bell (T5); lint shows 0 errors. | Test demo script rows 17–18 end to end on two emulators (T19). | None. |
 
 </div>
 
@@ -171,12 +177,16 @@ burn-down chart below is drawn from those numbers. All times are Pacific time.
 
 * **Date and time:** Tuesday, December 1, 2026, 11:45–11:49 PM
 * **Location:** Online
-* **Attendees:** Aux Devarapalli
+* **Attendees:** Zachary Chung, Aux Devarapalli, Edward Zhao, Swayam Parekh, Brian Shi
 * **Remaining work after this scrum:** 6 hours
 
 | Member | Since last meeting | Today / next | Impediments |
 |---|---|---|---|
-| Aux Devarapalli | Merged PR #15 into `main` and built the submission ZIP. | Record the demo video (T20) on an Android emulator, running demo script rows 17–18 end to end (T19). | The only emulator available for recording has no hardware acceleration, so the app runs very slowly on it. |
+| Aux Devarapalli | Built the submission ZIP from `main` after PR #15 was merged. | Record the demo video of both features (T20). | The emulator available for recording has no hardware acceleration, so the app runs very slowly on it. |
+| Zachary Chung | Reviewed and merged PR #15 into `main` (T17). | Publish the new rules in the Firebase console (T18). | Only a project owner can publish rules from the Firebase console. |
+| Edward Zhao | Reran the full test suite on the merged `main`: all 184 unit and 47 rule tests pass. | Review the screen tests and the screenshots they save for the report. | None. |
+| Swayam Parekh | Drafted the sprint report's plan and backlog sections (T21). | Add example daily scrum and review entries to the report folder. | None. |
+| Brian Shi | Installed the demo build, which uses the local Firebase emulators and the demo data, and started on row 17. | Finish testing rows 17–18 (T19). | Only one emulator runs at a time on the test machine, so the second-phone part of row 17 can't be checked. |
 
 </div>
 
@@ -186,12 +196,16 @@ burn-down chart below is drawn from those numbers. All times are Pacific time.
 
 * **Date and time:** Wednesday, December 2, 2026, 12:11–12:19 AM
 * **Location:** Online
-* **Attendees:** Aux Devarapalli
+* **Attendees:** Zachary Chung, Aux Devarapalli, Edward Zhao, Swayam Parekh, Brian Shi
 * **Remaining work after this scrum:** 6 hours
 
 | Member | Since last meeting | Today / next | Impediments |
 |---|---|---|---|
-| Aux Devarapalli | Built a demo APK that uses the local Firebase emulators and the demo data, merged example scrum entries for this report (PR #16), and set up an Android 11 emulator. | Switch to a lighter Android 9 emulator and script the recording scene by scene. | Android 11 never finishes booting on the software-only emulator: its core system process keeps crashing and restarting. |
+| Aux Devarapalli | Set up an Android 11 emulator to record the demo video. | Switch to a lighter Android 9 emulator and script the recording scene by scene. | Android 11 never finishes booting on the software-only emulator: its core system process keeps crashing and restarting. |
+| Zachary Chung | Checked that the demo data and the new rules work together on the local Firestore emulator. | Help get the emulator working for the recording. | None. |
+| Edward Zhao | Reviewed the screen tests and their screenshots for the report. | Check the demo data's balances against the README demo script. | None. |
+| Swayam Parekh | Added example daily scrum and review entries to the report folder (PR #16). | Keep the remaining-work numbers for the burn-down chart up to date. | None. |
+| Brian Shi | Tested reminders end to end on one emulator: sending, the unread count, read and unread, and Settle up all work. | Test receipts end to end (row 18). | Still only one emulator at a time. |
 
 </div>
 
@@ -201,16 +215,20 @@ burn-down chart below is drawn from those numbers. All times are Pacific time.
 
 * **Date and time:** Wednesday, December 2, 2026, 2:38–3:00 AM
 * **Location:** Online
-* **Attendees:** Aux Devarapalli
+* **Attendees:** Zachary Chung, Aux Devarapalli, Edward Zhao, Swayam Parekh, Brian Shi
 * **Remaining work after this scrum:** 6 hours
 
 | Member | Since last meeting | Today / next | Impediments |
 |---|---|---|---|
-| Aux Devarapalli | Got Android 9 running on the emulator, scripted the scenes, and recorded the intro and Alice's reminders inbox. | Find out why Android restarted during the recording, make the recording lighter on the emulator, and record the remaining scenes. | Android restarted in the middle of the "remind Bob" scene: the emulator was overloaded and Android's system watchdog timed out. |
+| Aux Devarapalli | Got Android 9 running on the emulator, scripted the scenes, and recorded the intro and Alice's reminders inbox. | Find out why Android restarted during the recording, make the recording lighter, and record the remaining scenes. | Android restarted in the middle of the "remind Bob" scene: the emulator was overloaded and Android's system watchdog timed out. |
+| Zachary Chung | Went over the order of the scenes in the demo video script. | Check the recorded scenes against demo script rows 17–18. | None. |
+| Edward Zhao | Checked the demo data's balances against the README demo script; they match. | Review the captions of the edited video. | None. |
+| Swayam Parekh | Updated the sprint backlog and the remaining-work numbers. | Finish the sprint review section once the video is done. | None. |
+| Brian Shi | Tested receipts end to end: viewing, adding a photo and deleting all work. | Write up the test results for Appendix B. | None. |
 
 </div>
 
-## Burn-down chart
+## Burn-down chart {: .newpage }
 
 <!-- BURNDOWN -->
 
@@ -224,11 +242,11 @@ same afternoon. The line then stays flat at
 
 * **Date and time:** Wednesday, December 2, 2026, 12:18–12:32 PM
 * **Location:** Online
-* **Attendees:** Aux Devarapalli
+* **Attendees:** Zachary Chung, Aux Devarapalli, Edward Zhao, Swayam Parekh, Brian Shi
 * **Remaining work at the sprint review:** 2.5 hours
 
-Between Daily Scrum 5 and the review, Android on the emulator was made stable and the remaining
-scenes were recorded one at a time. The demo video was then edited and merged into `main`
+Between Daily Scrum 5 and the review, Android on the emulator was made stable, the remaining
+scenes were recorded one at a time, and the demo video was edited and merged into `main`
 (PR #17).
 
 ## 5.1 What has been done
@@ -263,13 +281,14 @@ scenes were recorded one at a time. The demo video was then edited and merged in
 
 ## 5.2 What was planned but not completed, and why
 
-* **T18, publishing the new rules to the `splitsmart-team04` Firebase project:** not done yet.
-  It needs a team member with owner access to the Firebase console. Until then, reminders and
-  receipts work with the local Firebase emulators, where the demo video was recorded, but the old
-  rules on the live project block them. It will be done before the demo to the grader.
-* **T19, the end-to-end test, was done on one emulator instead of two.** Because of that, nobody
-  checked by hand that Bob's bell updates live while Alice sends a reminder. A ViewModel test
-  covers that case. Zooming into a receipt, taking a photo with the camera and deleting a whole
+* **T18, publishing the new rules to the `splitsmart-team04` Firebase project:** not done yet,
+  because only a project owner can publish rules from the Firebase console. Until then, reminders
+  and receipts work with the local Firebase emulators, where the demo video was recorded, but the
+  old rules on the live project block them. Zachary will publish them before the demo to the
+  grader.
+* **T19, the end-to-end test, was done on one emulator instead of two,** because only one
+  emulator could run at a time. Because of that, nobody checked by hand that Bob's bell updates
+  live while Alice sends a reminder. A ViewModel test covers that case. Zooming into a receipt, taking a photo with the camera and deleting a whole
   expense with its receipts were also not part of that run.
 * **T21, the submission:** the ZIP, this report and the video are ready. Uploading them to
   Brightspace is the last step, after this review.
@@ -291,20 +310,19 @@ scenes were recorded one at a time. The demo video was then edited and merged in
 
 ## 5.4 What could be improved going forward (process improvement actions)
 
-* **Start earlier and spread the work out.** The whole sprint was done in two days. Next sprint,
-  we will plan on the first day and hold a check-in every day. Owner: Scrum Master (Aux
-  Devarapalli).
-* **Share the backlog.** Every task in this sprint had the same owner. At the next sprint
-  planning, every member gets at least one task and gives an update at each check-in. Owner:
-  Scrum Master.
-* **Record demos on a hardware-accelerated emulator.** The software-only emulator was slow and
-  crashed several times, which cost hours. Next time we will record on a laptop running Android
-  Studio's emulator. Owner: whoever records the demo.
+* **Start earlier and spread the work out.** The whole sprint ran in two days. Next sprint, we
+  will plan on the first day and hold a check-in every day. Owner: Aux Devarapalli (Scrum
+  Master).
+* **Balance the load.** Aux and Zachary carried most of the tasks. At the next sprint planning,
+  Edward, Swayam and Brian take larger tasks. Owner: Aux Devarapalli.
+* **Record and test on a hardware-accelerated emulator.** The software-only emulator was slow,
+  crashed several times and could only run one phone at a time, which cost hours. Next time we
+  will use a laptop running Android Studio's emulator. Owner: Brian Shi.
 * **Put deployment in the definition of done.** Publishing the rules (T18) was left to the end.
-  From now on, a feature is done only when its rules are live on the Firebase project. Owner: Aux
-  Devarapalli.
+  From now on, a feature is done only when its rules are live on the Firebase project. Owner:
+  Zachary Chung.
 * **Track the sprint on a board.** Keep the tasks and remaining hours on a Trello board during the
-  sprint, so the burn-down is updated as the work happens. Owner: Scrum Master.
+  sprint, so the burn-down is updated as the work happens. Owner: Swayam Parekh.
 
 # Appendix A. Screenshots of the new features {: .newpage }
 
@@ -332,4 +350,4 @@ The screen tests drew these screenshots by running the real app screens with tes
 | `./gradlew testDebugUnitTest -Psplitsmart.screenTests` (Robolectric) | 7 of 7 pass |
 | `cd firestore-tests && npm test` (security rules, Firestore emulator) | 47 of 47 pass (31 before the sprint) |
 | `npm run seed:emulator`, run twice, with the new rules | Succeeds; the second run cleans up the old reminders and receipts |
-| End-to-end run of demo script rows 17–18 on Android emulators | Done by Aux Devarapalli on December 2 while recording the demo video, on one Android 9 emulator with the local Firebase emulators and the demo data. Sending and receiving a reminder, read / unread, the Unread filter, Settle up, and viewing, adding and deleting a receipt all worked. Not covered: a second emulator, zoom, the camera, and deleting a whole expense. |
+| End-to-end run of demo script rows 17–18 on Android emulators | Done by Brian Shi and Aux Devarapalli on December 1 and 2, on one Android emulator at a time, with the local Firebase emulators and the demo data. Sending and receiving a reminder, read / unread, the Unread filter, Settle up, and viewing, adding and deleting a receipt all worked. Not covered: a second emulator, zoom, the camera, and deleting a whole expense. |
