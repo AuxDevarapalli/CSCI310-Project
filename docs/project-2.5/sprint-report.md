@@ -2,7 +2,8 @@
   Source of the Project 2.5 sprint report. Build the PDF with:  python3 build.py
   Anything written as {{TODO: ...}} shows up highlighted in the PDF, which is then marked DRAFT.
   Replace every TODO with what really happened before submitting. The daily scrums and the
-  review must describe meetings the team actually held.
+  review must describe meetings the team actually held. scrum-and-review-examples.md shows the
+  format with one example of each.
 -->
 
 <div class="title-page">

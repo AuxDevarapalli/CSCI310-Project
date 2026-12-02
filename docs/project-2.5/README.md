@@ -6,6 +6,7 @@
 | `Team04_Project2.5_Sprint_Report.pdf` | The PDF built from it. Every page says **DRAFT** until no `{{TODO}}` is left. |
 | `build.py` | Rebuilds the PDF: `python3 build.py`. Needs `pip3 install markdown` and Google Chrome. |
 | `demo-video-script.md` | What to show and say in the Project 2.5 demo video. |
+| `scrum-and-review-examples.md` | What each daily scrum and the sprint review must contain, with one filled-in **example** of each (made-up values, format only). |
 | `screens/` | Screenshots of the new screens, made by the screen tests (`./gradlew testDebugUnitTest -Psplitsmart.screenTests`). |
 
 ## What the team still has to do
