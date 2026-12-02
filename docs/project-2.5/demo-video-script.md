@@ -4,6 +4,22 @@ Piazza @77: *"Your Project 2.5 submission must include a demo video that briefly
 new feature and demonstrates how it works."* This script covers both features. If you want a
 shorter video, record only Part A (reminders), our main sprint goal.
 
+## The recorded video
+
+[`Team04_Project2.5_Demo.mp4`](Team04_Project2.5_Demo.mp4) (3:47) is the demo video to submit.
+It was recorded in the real app on an Android emulator, using the demo accounts and the data from
+`npm run seed`. It follows this script, with three differences:
+
+* Alice and Bob take turns on one emulator (Alice logs out, Bob logs in), so the live update of
+  Bob's bell is not shown.
+* The receipt is not zoomed in.
+* The new receipt comes from **Choose from your photos**, not the camera.
+
+The emulator was slow, so the waiting time after each tap was cut out. Captions on the right
+explain each step. There is no voice-over; to add one, record yourselves reading the captions and
+put the audio under the video (iMovie or QuickTime works). The rest of this file is the script, in
+case you want to record it again.
+
 ## Before recording (10 minutes)
 
 1. Publish the new [`firestore.rules`](../../firestore.rules): Firebase console → Firestore →

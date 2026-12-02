@@ -13,7 +13,7 @@ Project 2.2 design: MVVM over Firebase Authentication + Cloud Firestore.
 | Revised diagrams (PlantUML sources + images) | [`docs/implementation-document/diagrams/`](docs/implementation-document/diagrams/) |
 | Firestore security rules | [`firestore.rules`](firestore.rules) |
 | Project 2.5 sprint report (source and PDF) | [`docs/project-2.5/`](docs/project-2.5/) |
-| Project 2.5 demo video script | [`docs/project-2.5/demo-video-script.md`](docs/project-2.5/demo-video-script.md) |
+| Project 2.5 demo video (3:47) | [`docs/project-2.5/Team04_Project2.5_Demo.mp4`](docs/project-2.5/Team04_Project2.5_Demo.mp4) (what it shows and the script: [`demo-video-script.md`](docs/project-2.5/demo-video-script.md)) |
 
 ---
 
